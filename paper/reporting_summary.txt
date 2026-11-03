@@ -20,7 +20,7 @@ SECTION 2. DISTINCT SAMPLES VS REPEATED MEASURES
 Some samples are reused and measured repeatedly for the subset algorithm.
 These samples are drawn randomly but match the sample size of the comapred ancestry (non-EUR).
 
-For the 'limma_interaction_effect_script.R' no subsettting was performed but all samples are used at once.
+For the 'limma_interaction_effect_script.R' no subsetting was performed but all samples are used at once.
 
 ================================================================================
 SECTION 3. STATISTICAL METHODS AND INFERENCE

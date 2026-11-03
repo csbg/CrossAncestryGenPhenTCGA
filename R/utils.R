@@ -33,6 +33,19 @@ weight_cols <- c(
   "L1 norm." = "#984EA3"
 )
 
+cancer_cols <- c(
+  "Normal"       = "#66C2A5",
+  "Primary"      = "#FC8D62",
+  "Basal"        = "#8DA0CB",
+  "non-Basal"    = "#E78AC3",
+  "Luminal A"    = "#A6D854",
+  "Luminal B"    = "#FFD92F",
+  "Serous"       = "#414141",
+  "Endometrioid" = "#A6761D",
+  "Classical"    = "#1B9E77",
+  "Follicular"   = "#7570B3"
+)
+
 ## Script fun. ================================================================
 vs_newline <- function(x) {
   gsub("\\s*vs\\s*", " vs\n", x)

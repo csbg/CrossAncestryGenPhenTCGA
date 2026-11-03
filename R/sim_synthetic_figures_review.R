@@ -16,9 +16,9 @@ suppressPackageStartupMessages({
 source("R/utils.R")
 
 ## Parameters =================================================================
-run_id <- "sims_n_10"
-
+n_iter       <- 10
 target_alpha <- 0.05
+
 formats <- c("svg", "png")
 
 # Data.table threads
@@ -28,9 +28,9 @@ setDTthreads(threads = 0)
 
 ## Paper ======================================================================
 message("\nCreating paper figures...")
-### paper directories ---------------------------------------------------------
-fig_dir <- file.path("results_major_review", run_id, "figures", "sim_synthetic")
-tab_dir <- file.path("results_major_review", run_id, "tables", "sim_synthetic")
+### save directories ----------------------------------------------------------
+fig_dir <- file.path("results_major_review", "sims", "figures", paste0("sim_synthetic", "_nsubsets_", n_iter))
+tab_dir <- file.path("results_major_review", "sims", "tables", paste0("sim_synthetic", "_nsubsets_", n_iter))
 
 # Figures
 fig_dir_main <- file.path(fig_dir, "main")
@@ -45,30 +45,31 @@ if (!dir.exists(tab_dir_fig)) dir.create(tab_dir_fig, recursive = TRUE)
 if (!dir.exists(tab_dir_supp)) dir.create(tab_dir_supp, recursive = TRUE)
 
 
-
 ## Results ====================================================================
 ### res directories  ----------------------------------------------------------
 res_dirs <- list(
-  BRCA = file.path("results_major_review", run_id, "analysis", "TCGA_BRCA"),
-  UCEC = file.path("results_major_review", run_id, "analysis", "TCGA_UCEC")
+  BRCA = file.path("results_major_review", "sims", "analysis", "TCGA_BRCA"),
+  UCEC = file.path("results_major_review", "sims", "analysis", "TCGA_UCEC"),
+  THCA = file.path("results_major_review", "sims", "analysis", "TCGA_THCA")
 )
-sum_dir <- file.path("results_major_review", run_id, "analysis", "summary_sim_synthetic")
-stopifnot(length(unique(dirname(c(unlist(res_dirs), sum_dir)))) == 1)
+sum_dir <- file.path("results_major_review", "sims", "analysis", "summary", paste0("sim_synthetic", "_nsubsets_", n_iter))
+stopifnot(length(unique(dirname(c(unlist(res_dirs), dirname(sum_dir))))) == 1)
 # Create dir
 if (!dir.exists(sum_dir)) dir.create(sum_dir, recursive = TRUE)
 
 cfg_dirs <- list(
   BRCA = file.path("configs", "sims", "TCGA_BRCA"),
-  UCEC = file.path("configs", "sims", "TCGA_UCEC")
+  UCEC = file.path("configs", "sims", "TCGA_UCEC"),
+  THCA = file.path("configs", "sims", "TCGA_THCA")
 )
 
 ### confusion matrix ----------------------------------------------------------
-if (!file.exists(file = file.path(sum_dir, "summary_conf_mat.rds"))) {
+if (!file.exists(file = file.path(sum_dir, "conf_mat.rds"))) {
 
   message("Preparing 'conf_mat' from individual results.")
   conf_mat <- rbindlist(lapply(names(res_dirs), function(study) {
 
-    fp    <- file.path(res_dirs[[study]], "sim_synthetic")
+    fp    <- file.path(res_dirs[[study]], paste0("sim_synthetic", "_nsubsets_", n_iter))
     files <- list.files(fp, "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
     techs <- sub("_.*$", "", basename(dirname(files)))
 
@@ -141,13 +142,13 @@ if (!file.exists(file = file.path(sum_dir, "summary_conf_mat.rds"))) {
     object = conf_mat,
     file = file.path(
       sum_dir,
-      "summary_conf_mat.rds"
+      "conf_mat.rds"
     )
   )
 
 } else {
   message("Loading 'conf_mat' from: ", sum_dir)
-  conf_mat <- readRDS(file = file.path(sum_dir, "summary_conf_mat.rds"))
+  conf_mat <- readRDS(file = file.path(sum_dir, "conf_mat.rds"))
 }
 
 
@@ -185,9 +186,7 @@ main2_panel_C <- wrap_plots(
       x = ratio_label,
       y = method,
       fill = FDR_dev_scal
-    ),
-        color = "grey90",
-    linewidth = 0.1
+    )
   ) +
   scale_fill_gradient2(
     name = "FDR deviation\n(x target FDR)",
@@ -209,71 +208,16 @@ main2_panel_C <- wrap_plots(
       x = ratio_label, 
       y = method, 
       fill = "No positives"
-    ),
-    color = "grey90",
-    linewidth = 0.1
+    )
   ) +
   scale_fill_manual(
     name = NULL,
     values = c("No positives" = "grey80")
   ) +
-  facet_grid(
-    rows = vars(strata),
-    cols = vars(between_ratio),
-    labeller = labeller(
-      strata = function(label) {
-        gsub(" balanced", "\nbalanced", label)
-      }
-    ),
-    scales = "free",
-    space = "free"
-  ) +
-  labs(
-    x = "Imbalance ratio",
-    y = "Method",
-  ) +
-  theme_CrossAncestryGenPhen(
-    legend_key = 1, 
-    rotate = 45,
-    show_axis = FALSE, 
-    show_border = FALSE
-  ) +
-  theme(
-    axis.text.x = element_blank(),
-    axis.title.x = element_blank(),
-    strip.text.x = element_blank(),
-    panel.spacing.x = unit(0.15, "lines"),
-    panel.spacing.y = unit(0.00, "lines"),
-    legend.margin = margin(0, 0, 0, 0),
-    plot.margin = margin(0, 0, 0, 0)
-  ),
-  ggplot(
-    data = mean_conf[alpha == target_alpha],
-    mapping = aes(
-      x = ratio_label,
-      y = method,
-      fill = Power
-    )
-  ) +
-  geom_tile(
-    color = "grey90",
-    linewidth = 0.1
-  ) +
-  geom_text(
-    mapping = aes(
-      label = sprintf("%.1f", Power)
-    ),
-    color = "black",
-    size = 1 
-  ) +
-  scale_fill_gradientn(
-    colours = c("white", "purple", "#2E004E"),
-    limits = c(0, 1)
-  ) +
   scale_x_discrete(
     labels = function(x) {
       wr_vals <- sub(".*wr = ([0-9]+).*", "\\1", x)
-      paste0("Cancer 1/", wr_vals)
+      paste0("1/", wr_vals)
     }
   ) +
   facet_grid(
@@ -281,16 +225,16 @@ main2_panel_C <- wrap_plots(
     cols = vars(between_ratio),
     labeller = labeller(
       strata = function(label) {
-        gsub(" balanced", "\nbalanced", label)
+        label <- gsub(" balanced", "\nbalanced", label)
+        label <- gsub("\\+ ", "+\n", label)
+        label
       }
     ),
-    scales = "free",
-    space = "free"
+    scales = "free"
   ) +
   labs(
-    x = "Imbalance ratio",
+    x = "Cancer",
     y = "Method",
-    fill = "Power"
   ) +
   theme_CrossAncestryGenPhen(
     legend_key = 1, 
@@ -303,10 +247,10 @@ main2_panel_C <- wrap_plots(
     panel.spacing.x = unit(0.15, "lines"),
     panel.spacing.y = unit(0.00, "lines"),
     legend.margin = margin(0, 0, 0, 0),
-    plot.margin = margin(t = 4, 0, 0, 0)
+    plot.margin = margin(0, 0, 0, 0)
   ),
   ncol = 1
-) + plot_layout(heights = c(0.3, 1, 1))
+) + plot_layout(heights = c(0.25, 1))
 
 # Save
 for (ext in formats) {
@@ -413,12 +357,12 @@ main2_panel_D <- wrap_plots(
   ) +
   scale_x_continuous(
     trans = pseudo_log_trans(base = 10),
-    breaks = c(0, 0.01, 0.05, 0.1, 0.2),
+    breaks = c(0, 0.05, 0.1, 0.2),
     labels = scales::label_percent(accuracy = 1, suffix = "")
   ) +
   scale_y_continuous(
     trans = pseudo_log_trans(base = 10),
-    breaks = c(0, 0.05, 0.2, 0.5, 1),
+    breaks = c(0, 0.2, 0.5, 1),
     labels = scales::label_percent(accuracy = 1, suffix = "")
   ) +
   facet_grid(
@@ -426,7 +370,9 @@ main2_panel_D <- wrap_plots(
     cols = vars(between_ratio),
     labeller = labeller(
       strata = function(label) {
-        gsub(" balanced", "\nbalanced", label)
+        label <- gsub(" balanced", "\nbalanced", label)
+        label <- gsub("\\+ ", "+\n", label)
+        label
       }
     ),
     space = "free"
@@ -448,7 +394,7 @@ main2_panel_D <- wrap_plots(
     plot.margin     = margin(t = 4, 0, 0, 0)
   ),
   ncol = 1
-) + plot_layout(heights = c(0.3, 1))
+) + plot_layout(heights = c(0.25, 1))
 
 # Save
 for (ext in formats) {
@@ -474,5 +420,98 @@ saveRDS(
 )
 
 
+## Supplementary Figure 2 =====================================================
+### supp. 1 -------------------------------------------------------------------
+main2_supp1 <- wrap_plots(
+  plot_imbalance_strip() +
+  theme(
+    legend.position = "none",
+    axis.text.x = element_blank(),
+    axis.title.x = element_blank(),
+    axis.ticks.length = ggplot2::unit(0.5, "mm"),
+    panel.spacing.x = unit(0.15, "lines"),
+    panel.spacing.y = unit(0.15, "lines"),
+    plot.margin = margin(0, 0, 0, 0)
+  ),
+  ggplot(
+    data = mean_conf[alpha == target_alpha],
+    mapping = aes(
+      x = ratio_label,
+      y = method,
+      fill = Power
+    )
+  ) +
+  geom_tile() +
+  scale_fill_gradientn(
+    colours = c("white", "purple", "#2E004E"),
+    limits = c(0, 1)
+  ) +
+  scale_x_discrete(
+    labels = function(x) {
+      wr_vals <- sub(".*wr = ([0-9]+).*", "\\1", x)
+      paste0("1/", wr_vals)
+    }
+  ) +
+  facet_grid(
+    rows = vars(strata),
+    cols = vars(between_ratio),
+    labeller = labeller(
+      strata = function(label) {
+        label <- gsub(" balanced", "\nbalanced", label)
+        label <- gsub("\\+ ", "+\n", label)
+        label
+      }
+    ),
+    scales = "free"
+  ) +
+  labs(
+    x = "Cancer",
+    y = "Method",
+    fill = "Power"
+  ) +
+  theme_CrossAncestryGenPhen(
+    legend_key = 1, 
+    rotate = 45,
+    show_axis = FALSE, 
+    show_border = FALSE
+  ) +
+  theme(
+    strip.text.x = element_blank(),
+    panel.spacing.x = unit(0.15, "lines"),
+    panel.spacing.y = unit(0.00, "lines"),
+    legend.margin = margin(0, 0, 0, 0),
+    plot.margin = margin(t = 4, 0, 0, 0)
+  ),
+  ncol = 1
+) + plot_layout(heights = c(0.25, 1))
+
+# Save
+for (ext in formats) {
+  ggsaveDK(
+    plot = main2_supp1,
+    file = file.path(
+      fig_dir_supp, 
+      paste0("main2_supp1.", ext)
+    ),
+    width = 16,
+    height = 10,
+    trimmed = FALSE,
+    bg = "transparent"
+  )
+}
+
+saveRDS(
+  object = main2_supp1,
+  file = file.path(
+    fig_dir_supp, 
+    "main2_supp1.rds"
+  )
+)
+
+
+## Supplementary Table 2 ======================================================
+### simulation grid -----------------------------------------------------------
+sim_grid <- unique(conf_mat[, c("study", "n_samples", "n_degs", "log2fc", "total_samples", "between_ratio", "within_ratio")])
+write.xlsx(sim_grid, file = file.path(tab_dir_supp, "simulation_grid.xlsx"))
 
 

@@ -20,7 +20,8 @@ suppressPackageStartupMessages({
 ## utils.R ====================================================================
 source("R/utils.R")
 
-## Parameters ===================================================================
+## Parameters =================================================================
+n_iter       <- 10
 target_alpha <- 0.1
 
 formats  <- c("svg", "png")
@@ -38,9 +39,9 @@ setDTthreads(threads = 0)
 
 ## Paper ======================================================================
 message("\nCreating paper figures...")
-### paper directories ---------------------------------------------------------
-fig_dir <- file.path("results_major_review", "tcga", "figures", "subset_logistic_regression_prediction")
-tab_dir <- file.path("results_major_review", "tcga", "tables", "subset_logistic_regression_prediction")
+### save directories ----------------------------------------------------------
+fig_dir <- file.path("results_major_review", "tcga", "figures", paste0("subset_logistic_regression_prediction", "_nsubsets_", n_iter))
+tab_dir <- file.path("results_major_review", "tcga", "tables", paste0("subset_logistic_regression_prediction", "_nsubsets_", n_iter))
 
 # Figures
 fig_dir_main <- file.path(fig_dir, "main")
@@ -62,8 +63,10 @@ res_dirs <- list(
   UCEC = file.path("results", "tcga", "analysis", "TCGA_UCEC"),
   THCA = file.path("results", "tcga", "analysis", "TCGA_THCA")
 )
-sum_dir <- file.path("results", "tcga", "analysis", "summary_subset_logistic_regression_prediction")
-stopifnot(length(unique(dirname(c(unlist(res_dirs), sum_dir)))) == 1)
+sum_dir <- file.path("results", "tcga", "analysis", "summary", paste0("subset_logistic_regression_prediction", "_nsubsets_", n_iter))
+stopifnot(length(unique(dirname(c(unlist(res_dirs), dirname(sum_dir))))) == 1)
+# Create dir
+if (!dir.exists(sum_dir)) dir.create(sum_dir, recursive = TRUE)
 
 cfg_dirs <- list(
   BRCA = file.path("configs", "tcga", "TCGA_BRCA"),
@@ -72,17 +75,17 @@ cfg_dirs <- list(
 )
 
 ### prediction loss fraction  -------------------------------------------------
-if (!file.exists(file = file.path(sum_dir, "summary_pred_loss.rds"))) {
+if (!file.exists(file = file.path(sum_dir, "pred_loss.rds"))) {
 
   message("Preparing 'pred_loss' from individual results.")
   pred_loss <- rbindlist(lapply(names(res_dirs), function(study) {
 
-    fp    <- file.path(res_dirs[[study]], "subset_logistic_regression_prediction")
+    fp    <- file.path(res_dirs[[study]], paste0("subset_logistic_regression_prediction", "_nsubsets_", n_iter))
     files <- list.files(fp, "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
     techs <- sub("_.*$", "", basename(dirname(files)))
 
     cfg   <- list.files(cfg_dirs[[study]])
-    message(sprintf("%s found %d/%d files.", study, length(files), length(cfg)))
+    message(sprintf("%s found %d/%d files at: %s", study, length(files), length(cfg), fp))
 
     # List of subset stats + tech
     dts <- Map(function(f,t) {
@@ -131,27 +134,27 @@ if (!file.exists(file = file.path(sum_dir, "summary_pred_loss.rds"))) {
     object = pred_loss,
     file = file.path(
       sum_dir,
-      "summary_pred_loss.rds"
+      "pred_loss.rds"
     )
   )
 
 } else {
   message("Loading 'pred_loss' from: ", sum_dir)
-  pred_loss <- readRDS(file = file.path(sum_dir, "summary_pred_loss.rds"))
+  pred_loss <- readRDS(file = file.path(sum_dir, "pred_loss.rds"))
 }
 
 ### prediction probabilities  -------------------------------------------------
-if (!file.exists(file = file.path(sum_dir, "summary_pred_prob.rds"))) {
+if (!file.exists(file = file.path(sum_dir, "pred_prob.rds"))) {
 
   message("Preparing 'pred_prob' from individual results.")
   pred_prob <- rbindlist(lapply(names(res_dirs), function(study) {
       ## Files 
-      fp    <- file.path(res_dirs[[study]], "subset_logistic_regression_prediction")
+      fp    <- file.path(res_dirs[[study]], paste0("subset_logistic_regression_prediction", "_nsubsets_", n_iter))
       files <- list.files(fp, "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
       techs <- sub("_.*$", "", basename(dirname(files)))
 
       cfg   <- list.files(cfg_dirs[[study]])
-      message(sprintf("%s found %d/%d files.", study, length(files), length(cfg)))
+      message(sprintf("%s found %d/%d files at: %s", study, length(files), length(cfg), fp))
 
       # List of subset stats + tech
       dts <- Map(function(f,t) {
@@ -171,27 +174,27 @@ if (!file.exists(file = file.path(sum_dir, "summary_pred_prob.rds"))) {
     object = pred_prob,
     file = file.path(
       sum_dir,
-      "summary_pred_prob.rds"
+      "pred_prob.rds"
     )
   )
 
 } else {
   message("Loading 'pred_prob' from: ", sum_dir)
-  pred_prob <- readRDS(file = file.path(sum_dir, "summary_pred_prob.rds"))
+  pred_prob <- readRDS(file = file.path(sum_dir, "pred_prob.rds"))
 }
 
 ### prediction features       -------------------------------------------------
-if (!file.exists(file = file.path(sum_dir, "summary_pred_feat.rds"))) {
+if (!file.exists(file = file.path(sum_dir, "pred_feat.rds"))) {
 
   message("Preparing 'pred_feat' from individual results.")
   pred_feat <- rbindlist(lapply(names(res_dirs), function(study) {
 
-    fp    <- file.path(res_dirs[[study]], "subset_logistic_regression_prediction")
+    fp    <- file.path(res_dirs[[study]], paste0("subset_logistic_regression_prediction", "_nsubsets_", n_iter))
     files <- list.files(fp, "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
     techs <- sub("_.*$", "", basename(dirname(files)))
 
     cfg   <- list.files(cfg_dirs[[study]])
-    message(sprintf("%s found %d/%d files.", study, length(files), length(cfg)))
+    message(sprintf("%s found %d/%d files at: %s", study, length(files), length(cfg), fp))
 
     # List of subset stats + tech
     dts <- Map(function(f,t) {
@@ -213,28 +216,28 @@ if (!file.exists(file = file.path(sum_dir, "summary_pred_feat.rds"))) {
     object = pred_feat,
     file = file.path(
       sum_dir,
-      "summary_pred_feat.rds"
+      "pred_feat.rds"
     )
   )
 
 } else {
   message("Loading 'pred_feat' from: ", sum_dir)
-  pred_feat <- readRDS(file = file.path(sum_dir, "summary_pred_feat.rds"))
+  pred_feat <- readRDS(file = file.path(sum_dir, "pred_feat.rds"))
 }
 
 ### ancestry-specific effects -------------------------------------------------
-if (!file.exists(file = file.path(sum_dir, "summary_limma_res.rds"))) {
+if (!file.exists(file = file.path(sum_dir, "limma_res.rds"))) {
 
   message("Preparing 'limma_res' from individual results.")
   limma_res <- rbindlist(lapply(names(res_dirs), function(study) {
-    file_path <- file.path(res_dirs[[study]], "subset_limma_interaction_effect")
-    dge_files <- list.files(file_path, pattern = "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
+    fp <- file.path(res_dirs[[study]], paste0("subset_limma_interaction_effect", "_nsubsets_", n_iter))
+    files <- list.files(fp, pattern = "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
 
     cfg <- list.files(cfg_dirs[[study]])
-    message(sprintf("%s found %d/%d files.", study, length(dge_files), length(cfg)))
+    message(sprintf("%s found %d/%d files at: %s", study, length(files), length(cfg), fp))
 
     # Load all files
-    all_files <- lapply(dge_files, readRDS)
+    all_files <- lapply(files, readRDS)
     dt <- rbindlist(lapply(all_files, \(x) x$summary_stats), use.names = TRUE, fill = TRUE)
 
     # Set phenotype
@@ -254,27 +257,27 @@ if (!file.exists(file = file.path(sum_dir, "summary_limma_res.rds"))) {
     object = limma_res,
     file = file.path(
       sum_dir,
-      "summary_limma_res.rds"
+      "limma_res.rds"
     )
   )
 
 } else {
   message("Loading 'limma_res' from: ", sum_dir)
-  limma_res <- readRDS(file = file.path(sum_dir, "summary_limma_res.rds"))
+  limma_res <- readRDS(file = file.path(sum_dir, "limma_res.rds"))
 }
 
 ### prediction roc auc        -------------------------------------------------
-if (!file.exists(file = file.path(sum_dir, "summary_pred_auc.rds"))) {
+if (!file.exists(file = file.path(sum_dir, "pred_auc.rds"))) {
 
   message("Preparing 'pred_auc' from individual results.")
   pred_auc <- rbindlist(lapply(names(res_dirs), function(study) {
 
-    fp    <- file.path(res_dirs[[study]], "subset_logistic_regression_prediction")
+    fp    <- file.path(res_dirs[[study]], paste0("subset_logistic_regression_prediction", "_nsubsets_", n_iter))
     files <- list.files(fp, "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
     techs <- sub("_.*$", "", basename(dirname(files)))
 
     cfg   <- list.files(cfg_dirs[[study]])
-    message(sprintf("%s found %d/%d files.", study, length(files), length(cfg)))
+    message(sprintf("%s found %d/%d files at: %s", study, length(files), length(cfg), fp))
 
     # List of subset stats + tech
     dts <- Map(function(f,t) {
@@ -294,15 +297,17 @@ if (!file.exists(file = file.path(sum_dir, "summary_pred_auc.rds"))) {
     object = pred_auc,
     file = file.path(
       sum_dir,
-      "summary_pred_auc.rds"
+      "pred_auc.rds"
     )
   )
 
 } else {
   message("Loading 'pred_auc' from: ", sum_dir)
-  pred_auc <- readRDS(file = file.path(sum_dir, "summary_pred_auc.rds"))
+  pred_auc <- readRDS(file = file.path(sum_dir, "pred_auc.rds"))
 }
 
+
+pred_loss_orig <- pred_loss
 
 ## Main Figure 4 ==============================================================
 ### panel B -------------------------------------------------------------------
@@ -427,7 +432,7 @@ perm_auc[, phenotype_p := vs_newline(rename_phenotype(phenotype))]
 perm_auc[, phenotype_p := factor(phenotype_p, levels = c("Normal vs\nPrimary","Basal vs\nnon-Basal", "Luminal A vs\nLuminal B"))]
 
 # Sample number
-sample_n <- fread("results/tcga/analysis/summary_subset_logistic_regression_prediction/summary_sample_n.csv")
+sample_n <- as.data.table(read.csv(file.path(sum_dir, "sample_n.csv")))
 sample_n[, phenotype := sub("^[a-zA-Z0-9]+_(.*)_EUR_vs_.*$", "\\1", comp)]
 sample_n[, phenotype := gsub("non_", "non-", phenotype)]
 sample_n[, phenotype := gsub("_", " ", phenotype)]
@@ -637,15 +642,17 @@ for (t in c("meth", "mrna")) {
     position = position_dodge(width = 0.9)
   ) +
   geom_text(
-    aes(label = n), 
+    mapping = aes(
+      label = n
+    ), 
     position = position_dodge(width = 0.9),
     hjust = -0.1,
     size = 1.5, 
     inherit.aes = TRUE
   ) +
-  scale_fill_brewer(
-    name = "Cancer type", 
-    palette = "Set2",
+  scale_fill_manual(
+    name = "Cancer type",
+    values = cancer_cols,
     breaks = c(
       "Normal", 
       "Primary", 
@@ -1017,7 +1024,7 @@ main4_panel_E <- wrap_plots(
     space  = "free_y",
     labeller = labeller(
       coef_id = c(
-        interaction = "Interaction\neffect",
+        interaction = "Ancestry-specific\neffect",
         relationship_1 = "EUR\ncancer effect",
         relationship_2 = "non-EUR\ncancer effect"
       )
@@ -1194,8 +1201,8 @@ main4_supp1 <- wrap_plots(
   ) +
   labs(
     color = "Ancestry",
-    x = "# interaction DEGs",
-    y = "log2FC of loss",
+    x = "# ancestry-specific effects",
+    y = "log2FC of log loss (non-EUR/EUR)",
   ) +
   theme_CrossAncestryGenPhen(
     legend_key = 1,
@@ -1288,7 +1295,7 @@ saveRDS(
 
 ## Supplementary Table 4 ======================================================
 ### sample number           ---------------------------------------------------
-sample_nr <- read.csv(file.path(sum_dir, "summary_sample_n.csv"))
+sample_nr <- read.csv(file.path(sum_dir, "sample_n.csv"))
 names(sample_nr)[names(sample_nr) == "a_col"] <- "ancestry"
 names(sample_nr)[names(sample_nr) == "g_col"] <- "cancer"
 
@@ -1298,15 +1305,16 @@ write.xlsx(sample_nr, file = file.path(tab_dir_supp, "sample_nr.xlsx"))
 
 ## Review =====================================================================
 message("\nCreating review figures...")
-### review dirs ---------------------------------------------------------------
-fig_dir <- file.path("results_major_review", "tcga", "figures", "subset_logistic_regression_prediction", "review")
-tab_dir <- file.path("results_major_review", "tcga", "tables", "subset_logistic_regression_prediction", "review")
+### save directories ----------------------------------------------------------
+fig_dir <- file.path("results_major_review", "tcga", "figures", paste0("subset_logistic_regression_prediction", "_nsubsets_", n_iter), "review")
+tab_dir <- file.path("results_major_review", "tcga", "tables", paste0("subset_logistic_regression_prediction", "_nsubsets_", n_iter), "review")
 if (!dir.exists(fig_dir)) dir.create(fig_dir, recursive = TRUE)
 if (!dir.exists(tab_dir)) dir.create(tab_dir, recursive = TRUE)
 
 
 ## Reviewer 1 =================================================================
 ### R1.11 ---------------------------------------------------------------------
+#### fig. 1 -------------------------------------------------------------------
 ht_list <- list()
 for (t in c("mrna", "meth")) {
 
@@ -1356,30 +1364,30 @@ for (t in c("mrna", "meth")) {
 
   # Top annotation 
   anno_col_top <- HeatmapAnnotation(
-    `Model weight` = meta$metric,
-    Comparison     = meta$phenotype,
+    `Model weight`      = meta$metric,
+    `Cancer comparison` = meta$phenotype,
     Ancestry       = meta$ancestry,
-    col = list(`Model weight` = weight_cols, Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
+    col = list(`Model weight` = weight_cols, Ancestry = ancestry_cols, `Cancer comparison`  = phenotype_cols),
     annotation_name_side = "left",
     show_annotation_name = TRUE,
     annotation_name_gp   = gpar(fontsize = 6),
     simple_anno_size     = unit(0.2, "cm"), 
     show_legend = TRUE,
-    annotation_legend_param = list(`Model weight` = settings, Comparison = settings, Ancestry = settings)
+    annotation_legend_param = list(`Model weight` = settings, `Cancer comparison`  = settings, Ancestry = settings)
   )
 
   # Left annotation
   anno_row_left <- rowAnnotation(
-    `Model weight` = meta$metric,
-    Comparison     = meta$phenotype,
-    Ancestry       = meta$ancestry,
-    col = list(`Model weight` = weight_cols, Ancestry = ancestry_cols, Comparison = phenotype_cols),
+    `Model weight`      = meta$metric,
+    `Cancer comparison` = meta$phenotype,
+    Ancestry            = meta$ancestry,
+    col = list(`Model weight` = weight_cols, Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
     annotation_name_side = "bottom",
     show_annotation_name = FALSE,
     annotation_name_gp   = gpar(fontsize = 6),
     simple_anno_size = unit(0.2, "cm"), 
     show_legend = FALSE,
-    annotation_legend_param = list(`Model weight` = settings, Comparison = settings, Ancestry = settings)
+    annotation_legend_param = list(`Model weight` = settings, `Cancer comparison` = settings, Ancestry = settings)
   )
   
   # Heatmap 
@@ -1430,7 +1438,7 @@ for (ext in formats) {
     plot = ht_list,
     file = file.path(
       fig_dir, 
-      paste0("r1.11.", ext)
+      paste0("r1.11.1.", ext)
     ),
     height = 7.5,
     width = 16,
@@ -1443,7 +1451,7 @@ saveRDS(
   object = ht_list,
   file = file.path(
     fig_dir, 
-    "r1.11.rds"
+    "r1.11.1.rds"
   )
 )
 
@@ -1477,15 +1485,15 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     # Top annotation 
     if (t == c("meth", "mrna")[1]) {
       anno_col_top <- HeatmapAnnotation(
-        Comparison   = meta$phenotype,
-        Ancestry     = meta$ancestry,
-        col = list(Ancestry = ancestry_cols, Comparison = phenotype_cols),
+        `Cancer comparison` = meta$phenotype,
+        Ancestry            = meta$ancestry,
+        col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
         annotation_name_side = "left",
         show_annotation_name = TRUE,
         annotation_name_gp   = gpar(fontsize = 6),
         simple_anno_size     = unit(0.2, "cm"), 
         show_legend = TRUE,
-        annotation_legend_param = list(Comparison = settings, Ancestry = settings)
+        annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
       )
     } else {
       anno_col_top <- NULL
@@ -1493,15 +1501,15 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     
     # Left annotation
     anno_row_left <- rowAnnotation(
-      Comparison = meta$phenotype,
-      Ancestry   = meta$ancestry,
-      col = list(Ancestry = ancestry_cols, Comparison = phenotype_cols),
+      `Cancer comparison` = meta$phenotype,
+      Ancestry            = meta$ancestry,
+      col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
       annotation_name_side = "bottom",
-      show_annotation_name = TRUE,
+      show_annotation_name = FALSE,
       annotation_name_gp   = gpar(fontsize = 6),
       simple_anno_size     = unit(0.2, "cm"), 
       show_legend = FALSE,
-      annotation_legend_param = list(Comparison = settings, Ancestry = settings)
+      annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
     )
     
     # Heatmap
@@ -1602,15 +1610,15 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     # Top annotation 
     if (t == c("meth", "mrna")[1]) {
       anno_col_top <- HeatmapAnnotation(
-        Comparison   = meta$phenotype,
-        Ancestry     = meta$ancestry,
-        col = list(Ancestry = ancestry_cols, Comparison = phenotype_cols),
+        `Cancer comparison`   = meta$phenotype,
+        Ancestry              = meta$ancestry,
+        col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
         annotation_name_side = "left",
         show_annotation_name = TRUE,
         annotation_name_gp   = gpar(fontsize = 6),
         simple_anno_size     = unit(0.2, "cm"), 
         show_legend = TRUE,
-        annotation_legend_param = list(Comparison = settings, Ancestry = settings)
+        annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
       )
     } else {
       anno_col_top <- NULL
@@ -1618,15 +1626,15 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     
     # Left annotation
     anno_row_left <- rowAnnotation(
-      Comparison = meta$phenotype,
-      Ancestry   = meta$ancestry,
-      col = list(Ancestry = ancestry_cols, Comparison = phenotype_cols),
+      `Cancer comparison` = meta$phenotype,
+      Ancestry            = meta$ancestry,
+      col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
       annotation_name_side = "bottom",
-      show_annotation_name = TRUE,
+      show_annotation_name = FALSE,
       annotation_name_gp   = gpar(fontsize = 6),
       simple_anno_size     = unit(0.2, "cm"), 
       show_legend = FALSE,
-      annotation_legend_param = list(Comparison = settings, Ancestry = settings)
+      annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
     )
     
     # Heatmap
@@ -1748,15 +1756,15 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     # Top annotation 
     if (t == c("meth", "mrna")[1]) {
       anno_col_top <- HeatmapAnnotation(
-        Comparison   = meta$phenotype,
-        Ancestry     = meta$ancestry,
-        col = list(Ancestry = ancestry_cols, Comparison = phenotype_cols),
+        `Cancer comparison`   = meta$phenotype,
+        Ancestry              = meta$ancestry,
+        col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
         annotation_name_side = "left",
         show_annotation_name = TRUE,
         annotation_name_gp   = gpar(fontsize = 6),
         simple_anno_size     = unit(0.2, "cm"), 
         show_legend = TRUE,
-        annotation_legend_param = list(Comparison = settings, Ancestry = settings)
+        annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
       )
     } else {
       anno_col_top <- NULL
@@ -1764,15 +1772,15 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     
     # Left annotation
     anno_row_left <- rowAnnotation(
-      Comparison = meta$phenotype,
-      Ancestry   = meta$ancestry,
-      col = list(Ancestry = ancestry_cols, Comparison = phenotype_cols),
+      `Cancer comparison` = meta$phenotype,
+      Ancestry            = meta$ancestry,
+      col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
       annotation_name_side = "bottom",
-      show_annotation_name = TRUE,
+      show_annotation_name = FALSE,
       annotation_name_gp   = gpar(fontsize = 6),
       simple_anno_size     = unit(0.2, "cm"), 
       show_legend = FALSE,
-      annotation_legend_param = list(Comparison = settings, Ancestry = settings)
+      annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
     )
     
     # Heatmap
@@ -1894,15 +1902,15 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     # Top annotation 
     if (t == c("meth", "mrna")[1]) {
       anno_col_top <- HeatmapAnnotation(
-        Comparison   = meta$phenotype,
-        Ancestry     = meta$ancestry,
-        col = list(Ancestry = ancestry_cols, Comparison = phenotype_cols),
+        `Cancer comparison`   = meta$phenotype,
+        Ancestry              = meta$ancestry,
+        col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
         annotation_name_side = "left",
         show_annotation_name = TRUE,
         annotation_name_gp   = gpar(fontsize = 6),
         simple_anno_size     = unit(0.2, "cm"), 
         show_legend = TRUE,
-        annotation_legend_param = list(Comparison = settings, Ancestry = settings)
+        annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
       )
     } else {
       anno_col_top <- NULL
@@ -1910,15 +1918,15 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     
     # Left annotation
     anno_row_left <- rowAnnotation(
-      Comparison = meta$phenotype,
-      Ancestry   = meta$ancestry,
-      col = list(Ancestry = ancestry_cols, Comparison = phenotype_cols),
+      `Cancer comparison` = meta$phenotype,
+      Ancestry            = meta$ancestry,
+      col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
       annotation_name_side = "bottom",
-      show_annotation_name = TRUE,
+      show_annotation_name = FALSE,
       annotation_name_gp   = gpar(fontsize = 6),
       simple_anno_size     = unit(0.2, "cm"), 
       show_legend = FALSE,
-      annotation_legend_param = list(Comparison = settings, Ancestry = settings)
+      annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
     )
     
     # Heatmap
@@ -1991,951 +1999,15 @@ saveRDS(
 )
 
 #### fig. 5 -------------------------------------------------------------------
-sig_features_dt <- limma_res[
-  coef_id == "interaction" & p_adj < target_alpha, 
-  .(study, tech, phenotype, a_2, feature)
-]
-
-
-## Rerun results ==============================================================
-### res directories           -------------------------------------------------
-res_dirs <- list(
-  BRCA = file.path("results_major_review", "tcga", "analysis", "TCGA_BRCA"),
-  UCEC = file.path("results_major_review", "tcga", "analysis", "TCGA_UCEC"),
-  THCA = file.path("results_major_review", "tcga", "analysis", "TCGA_THCA")
-)
-sum_dir <- file.path("results_major_review", "tcga", "analysis", "summary_subset_logistic_regression_prediction")
-stopifnot(length(unique(dirname(c(unlist(res_dirs), sum_dir)))) == 1)
-
-cfg_dirs <- list(
-  BRCA = file.path("configs", "tcga", "TCGA_BRCA"),
-  UCEC = file.path("configs", "tcga", "TCGA_UCEC"),
-  THCA = file.path("configs", "tcga", "TCGA_THCA")
-)
-
-### prediction loss fraction  -------------------------------------------------
-if (!file.exists(file = file.path(sum_dir, "summary_pred_loss.rds"))) {
-
-  message("Preparing 'pred_loss' from individual results.")
-  pred_loss <- rbindlist(lapply(names(res_dirs), function(study) {
-
-      fp    <- file.path(res_dirs[[study]], "subset_logistic_regression_prediction")
-      files <- list.files(fp, "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
-      techs <- sub("_.*$", "", basename(dirname(files)))
-
-      cfg   <- list.files(cfg_dirs[[study]])
-      message(sprintf("%s found %d/%d files.", study, length(files), length(cfg)))
-
-      # List of subset stats + tech
-      dts <- Map(function(f,t) {
-        dt <- as.data.table(readRDS(f)$subsets_stats)
-        dt[, tech := t]
-      }, files, techs)
-
-      # Compute log losses → fractional summaries → bind
-      ll <- lapply(dts, function(dt)
-        dt[, .(logloss = mn_log_loss_vec(
-          truth = droplevels(true), estimate = prob, event_level = "second")),
-          by = .(iteration, coef_id, g_1, g_2, a_1, a_2, tech)]
-      )
-
-      # Summaries
-      fr <- lapply(ll, function(dt) {
-        meta <- unique(dt[, .(g_1, g_2, a_1, a_2, tech)])
-        w <- dcast(dt, iteration ~ coef_id, value.var = "logloss")
-        w[, frac := relationship_Y / relationship_X]
-
-        # Add p-values
-        B <- nrow(w)                                    # nr. of EUR-subsets
-        p_left  <- (1 + sum(w$frac <= 1)) / (B + 1)     # tests frac > 1
-        p_right <- (1 + sum(w$frac >= 1)) / (B + 1)     # tests frac < 1
-        p_two_sided <- min(1, 2 * min(p_left, p_right)) # symmetric test
-
-        sm <- w[, .(
-            frac_mean = mean(frac),
-            frac_q025 = quantile(frac, 0.025),
-            frac_q975 = quantile(frac, 0.975),
-            p_value   = p_two_sided
-        )]
-
-        cbind(meta, sm)
-      })
-
-    # Add phenotype and study
-    out <- rbindlist(fr)
-    out[, phenotype := gsub("_", "-", paste(g_1, "vs", g_2))]
-    out[, study := study] 
-    out
-  }), use.names = TRUE, fill = TRUE)
-
-  # Save
-  saveRDS(
-    object = pred_loss,
-    file = file.path(
-      sum_dir,
-      "summary_pred_loss.rds"
-    )
-  )
-
-} else {
-  message("Loading 'pred_loss' from: ", sum_dir)
-  pred_loss <- readRDS(file = file.path(sum_dir, "summary_pred_loss.rds"))
-}
-
-### prediction probabilities  -------------------------------------------------
-if (!file.exists(file = file.path(sum_dir, "summary_pred_prob.rds"))) {
-
-  message("Preparing 'pred_prob' from individual results.")
-  pred_prob <- rbindlist(lapply(names(res_dirs), function(study) {
-      ## Files 
-      fp    <- file.path(res_dirs[[study]], "subset_logistic_regression_prediction")
-      files <- list.files(fp, "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
-      techs <- sub("_.*$", "", basename(dirname(files)))
-
-      cfg   <- list.files(cfg_dirs[[study]])
-      message(sprintf("%s found %d/%d files.", study, length(files), length(cfg)))
-
-      # List of subset stats + tech
-      dts <- Map(function(f,t) {
-        dt <- as.data.table(readRDS(f)$subsets_stats)
-        dt[, tech := t]
-      }, files, techs)
-
-      # Output
-      out <- rbindlist(dts)
-      out[, phenotype := gsub("_", "-", paste(g_1, "vs", g_2))]
-      out[, study := study] 
-      out
-  }), use.names = TRUE, fill = TRUE)
-
-  # Save
-  saveRDS(
-    object = pred_prob,
-    file = file.path(
-      sum_dir,
-      "summary_pred_prob.rds"
-    )
-  )
-
-} else {
-  message("Loading 'pred_prob' from: ", sum_dir)
-  pred_prob <- readRDS(file = file.path(sum_dir, "summary_pred_prob.rds"))
-}
-
-### prediction features       -------------------------------------------------
-if (!file.exists(file = file.path(sum_dir, "summary_pred_feat.rds"))) {
-
-  message("Preparing 'pred_feat' from individual results.")
-  pred_feat <- rbindlist(lapply(names(res_dirs), function(study) {
-
-    fp    <- file.path(res_dirs[[study]], "subset_logistic_regression_prediction")
-    files <- list.files(fp, "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
-    techs <- sub("_.*$", "", basename(dirname(files)))
-
-    cfg   <- list.files(cfg_dirs[[study]])
-    message(sprintf("%s found %d/%d files.", study, length(files), length(cfg)))
-
-    # List of subset stats + tech
-    dts <- Map(function(f,t) {
-      dt <- as.data.table(readRDS(f)$feature_stats)
-      dt[, tech := t]
-      dt[, l1_norm := estimate / sum(abs(estimate)), by = .(iteration)]
-      dt
-    }, files, techs)
-
-    # Add phenotype and study
-    out <- rbindlist(dts)
-    out[, phenotype := gsub("_", "-", paste(g_1, "vs", g_2))]
-    out[, study := study] 
-    out
-  }), use.names = TRUE, fill = TRUE)
-
-  # Save
-  saveRDS(
-    object = pred_feat,
-    file = file.path(
-      sum_dir,
-      "summary_pred_feat.rds"
-    )
-  )
-
-} else {
-  message("Loading 'pred_feat' from: ", sum_dir)
-  pred_feat <- readRDS(file = file.path(sum_dir, "summary_pred_feat.rds"))
-}
-
-### ancestry-specific effects -------------------------------------------------
-if (!file.exists(file = file.path(sum_dir, "summary_limma_res.rds"))) {
-
-  message("Preparing 'limma_res' from individual results.")
-  limma_res <- rbindlist(lapply(names(res_dirs), function(study) {
-    file_path <- file.path(res_dirs[[study]], "subset_limma_interaction_effect")
-    dge_files <- list.files(file_path, pattern = "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
-
-    cfg <- list.files(cfg_dirs[[study]])
-    message(sprintf("%s found %d/%d files.", study, length(dge_files), length(cfg)))
-
-    # Load all files
-    all_files <- lapply(dge_files, readRDS)
-    dt <- rbindlist(lapply(all_files, \(x) x$summary_stats), use.names = TRUE, fill = TRUE)
-
-    # Set phenotype
-    dt[, phenotype := fcase(
-      coef_id == "baseline_1", paste0(g_1),
-      coef_id == "baseline_2", paste0(g_2),
-      coef_id == "relationship_1", paste(g_1, "vs", g_2),
-      coef_id == "relationship_2", paste(g_1, "vs", g_2),
-      coef_id == "interaction", paste(g_1, "vs", g_2)
-    )]
-    dt[, phenotype := gsub("_", "-", phenotype)]
-    dt
-  }), fill = TRUE)
-
-  # Save
-  saveRDS(
-    object = limma_res,
-    file = file.path(
-      sum_dir,
-      "summary_limma_res.rds"
-    )
-  )
-
-} else {
-  message("Loading 'limma_res' from: ", sum_dir)
-  limma_res <- readRDS(file = file.path(sum_dir, "summary_limma_res.rds"))
-}
-
-### prediction roc auc        -------------------------------------------------
-if (!file.exists(file = file.path(sum_dir, "summary_pred_auc.rds"))) {
-
-  message("Preparing 'pred_auc' from individual results.")
-  pred_auc <- rbindlist(lapply(names(res_dirs), function(study) {
-
-    fp    <- file.path(res_dirs[[study]], "subset_logistic_regression_prediction")
-    files <- list.files(fp, "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
-    techs <- sub("_.*$", "", basename(dirname(files)))
-
-    cfg   <- list.files(cfg_dirs[[study]])
-    message(sprintf("%s found %d/%d files.", study, length(files), length(cfg)))
-
-    # List of subset stats + tech
-    dts <- Map(function(f,t) {
-      dt <- as.data.table(readRDS(f)$summary_stats)
-      dt[, tech := t]
-    }, files, techs)
-
-    # Add phenotype and study
-    out <- rbindlist(dts)
-    out[, phenotype := gsub("_", "-", paste(g_1, "vs", g_2))]
-    out[, study := study] 
-    out
-  }), use.names = TRUE, fill = TRUE)
-
-   # Save
-  aveRDS(
-    object = pred_auc,
-    file = file.path(
-      sum_dir,
-      "summary_pred_auc.rds"
-    )
-  )
-
-} else {
-  message("Loading 'pred_auc' from: ", sum_dir)
-  pred_auc <- readRDS(file = file.path(sum_dir, "summary_pred_auc.rds"))
-}
-
-
-## Reviewer 1 =================================================================
-### R1.07 ---------------------------------------------------------------------
-### R1.11 ---------------------------------------------------------------------
-p_list <- list()
-for (t in c("mrna", "meth")) {
-  
-  # Long format
-  dt <- pred_feat[study == "THCA" & tech == t]
-  dt[, model_id := paste(study, tech, phenotype, a_2, paste0("Iter", iteration), sep = ":")]
-  
-  # Wide format
-  dt_wide <- dcast(data = dt, formula = feature ~ model_id, value.var = c("estimate", "l1_norm"), sep = ":")
-  dt_wide <- na.omit(dt_wide)
-  
-  # Matrix
-  mat     <- as.matrix(dt_wide[, -1])
-  cor_mat <- cor(mat, method = "spearman")
-  diag(cor_mat) <- NA
-
-  # Meta
-  meta <- data.frame(model_id = colnames(cor_mat), stringsAsFactors = FALSE)
-  meta$metric    <- sapply( strsplit(meta$model_id, ":"), function(x) x[1])
-  meta$metric    <- ifelse(meta$metric == "estimate", "Raw", "L1 norm.")
-  meta$study     <- sapply( strsplit(meta$model_id, ":"), function(x) x[2])
-  meta$tech      <- sapply( strsplit(meta$model_id, ":"), function(x) x[3])
-  meta$phenotype <- sapply( strsplit(meta$model_id, ":"), function(x) x[4])
-  meta$ancestry  <- sapply( strsplit(meta$model_id, ":"), function(x) x[5])
-  meta$iteration <- sapply( strsplit(meta$model_id, ":"), function(x) x[6])
-
-  # Top annotation 
-  anno_col_top <- HeatmapAnnotation(
-    `Model weight` = meta$metric,
-    Comparison     = meta$phenotype,
-    Ancestry       = meta$ancestry,
-    col = list(`Model weight` = weight_cols, Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
-    annotation_name_side = "left",
-    show_annotation_name = TRUE,
-    annotation_name_gp   = gpar(fontsize = 6),
-    simple_anno_size     = unit(0.2, "cm"), 
-    show_legend = TRUE,
-    annotation_legend_param = list(`Model weight` = settings, Comparison = settings, Ancestry = settings)
-  )
-
-  # Left annotation
-  anno_row_left <- rowAnnotation(
-    `Model weight` = meta$metric,
-    Comparison     = meta$phenotype,
-    Ancestry       = meta$ancestry,
-    col = list(`Model weight` = weight_cols, Ancestry = ancestry_cols, Comparison = phenotype_cols),
-    annotation_name_side = "bottom",
-    show_annotation_name = FALSE,
-    annotation_name_gp   = gpar(fontsize = 6),
-    simple_anno_size = unit(0.2, "cm"), 
-    show_legend = FALSE,
-    annotation_legend_param = list(`Model weight` = settings, Comparison = settings, Ancestry = settings)
-  )
-  
-  # Heatmap 
-  p_list[[t]] <- Heatmap(
-    matrix = cor_mat,
-    name   = "Spearman",
-    col    = colorRamp2(c(-1, 0, 1), c("blue", "white", "red")),
-    na_col = "gray90",
-
-    column_title      = if (t == "mrna") {"THCA Expression"} else if (t == "meth") {"THCA Methylation"},
-    column_title_side = "top",
-
-    row_title         = NULL,
-    row_title_side    = "right",
-    
-    cluster_rows    = FALSE,
-    cluster_columns = FALSE,
-    
-    top_annotation  = anno_col_top,
-    left_annotation = anno_row_left,
-    
-    show_row_names    = FALSE,
-    show_column_names = FALSE,
-    
-    heatmap_legend_param = list(
-      at = c(-1, 0 ,1),
-      labels = c("-1", "0", "1"),
-      labels_gp = gpar(fontsize = 6),
-      title_gp = gpar(fontsize = 6),
-      legend_height = unit(1, "cm"),
-      grid_width = unit(0.2, "cm")
-    ),
-    
-    column_names_gp = gpar(fontsize = 6),
-    row_names_gp    = gpar(fontsize = 6),
-    column_title_gp = gpar(fontsize = 6),
-    row_title_gp    = gpar(fontsize = 6),
-
-    # Dimensions
-    width  = unit(4.0, "cm"),
-    height = unit(4.0, "cm")
-  )
-}
-
-# Save
-for (ext in formats) {
-  save_heatmapsDK(
-    plot = p_list,
-    file = file.path(
-      fig_dir, 
-      paste0("r1.11_panel_A.", ext)
-    ),
-    height = 7.5,
-    width = 16,
-    ncol = 2,
-    bg = "white",
-    dpi = 300
-  )
-}
-
-### R1.14 ---------------------------------------------------------------------
-#### Panel A ------------------------------------------------------------------
-# Overall robustness of model weights across trained models (Spearman)
-
-studies <- c("BRCA", "THCA", "UCEC")
-techs   <- c("mrna", "meth") 
-
-r1.14_panel_A <- list()
-for (st in studies) {
-
-  tech_heatmaps <- list()
-  for (tc in techs) {
-    sub_df <- pred_feat[study == st & tech == tc]
-  
-    if (nrow(sub_df) == 0) next
-    
-    sub_df$phenotype <- rename_phenotype(sub_df$phenotype)
-    sub_df[, model_id := paste(study, tech, phenotype, a_2, paste0("Iter", iteration), sep = "_")]
-    
-    # Wide format
-    df_wide <- dcast(sub_df, feature ~ model_id, value.var = "l1_norm")
-    df_wide <- na.omit(df_wide)
-
-    # Matrix
-    mat <- as.matrix(df_wide[, -1, with = FALSE])
-    rownames(mat) <- df_wide$feature
-    
-    # Correlation
-    cor_mat <- cor(mat, method = "spearman")
-    diag(cor_mat) <- NA
-    
-    # Meta
-    meta <- data.frame(model_id = colnames(cor_mat))
-    meta$phenotype <- sapply(strsplit(meta$model_id, "_"), function(x) x[3])
-    meta$ancestry  <- sapply(strsplit(meta$model_id, "_"), function(x) x[4])
-    
-    # Top annotation 
-    if (tc == techs[1]) {
-      anno_col_top <- HeatmapAnnotation(
-        `Comparison` = meta$phenotype,
-        Ancestry = meta$ancestry,
-        col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
-        annotation_name_side = "left",
-        show_annotation_name = TRUE,
-        show_legend = TRUE,
-        simple_anno_size = unit(0.2, "cm"), 
-        annotation_name_gp = gpar(fontsize = 6), 
-        annotation_legend_param = list(`Comparison` = settings, Ancestry = settings)
-      )
-    } else {
-      anno_col_top <- NULL
-    }
-    
-    # Left annotation
-    anno_row_left <- rowAnnotation(
-      `Comparison` = meta$phenotype,
-      Ancestry = meta$ancestry,
-      col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
-      simple_anno_size = unit(0.2, "cm"), 
-      show_annotation_name = FALSE,
-      show_legend = FALSE
-    )
-    
-    # Heatmap
-    ht <- ComplexHeatmap::Heatmap(
-      cor_mat,
-      name = "Spearman",
-
-      col    = colorRamp2(c(-1, 0, 1), c("blue", "white", "red")),
-      na_col = "gray90",
-
-      column_title = st,
-      row_title    = if (tc == "mrna") {"Expression"} else if (tc == "meth") {"Methylation"},
-
-      column_title_side = "top",
-      row_title_side    = "right",
-      
-      cluster_rows    = FALSE,
-      cluster_columns = FALSE,
-      
-      top_annotation  = anno_col_top,
-      left_annotation = anno_row_left,
-      
-      show_row_names    = FALSE,
-      show_column_names = FALSE,
-      
-      heatmap_legend_param = list(
-        at = c(-1, 0 ,1),
-        labels = c("-1", "0", "1"),
-        labels_gp = gpar(fontsize = 6),
-        title_gp = gpar(fontsize = 6),
-        legend_height = unit(1, "cm"),
-        grid_width = unit(0.2, "cm")
-      ),
-      
-      column_names_gp = gpar(fontsize = 6),
-      row_names_gp    = gpar(fontsize = 6),
-      column_title_gp = gpar(fontsize = 6),
-      row_title_gp    = gpar(fontsize = 6),
-
-      # Ht dimensions
-      width  = unit(2.0, "cm"),
-      height = unit(2.0, "cm")
-    )
-    
-    tech_heatmaps[[tc]] <- ht
-  }
-  
-  r1.14_panel_A[[st]] <- Reduce(`%v%`, tech_heatmaps)
-}
-
-# Save
-for (ext in formats) {
-  save_heatmapsDK(
-    plot = r1.14_panel_A,
-    file = file.path(
-      fig_dir, 
-      paste0("r1.14_panel_A.", ext)
-    ),
-    height = 9,
-    width = 16,
-    ncol = 3,
-    bg = "white",
-    dpi = 300
-  )
-}
-
-#### Panel B ------------------------------------------------------------------
-# Overall robustness of model weights across trained models (Pearson)
-
-settings <- list(
-  title_gp    = gpar(fontsize = 6),
-  labels_gp   = gpar(fontsize = 6),
-  grid_width  = unit(0.2, "cm"), 
-  grid_height = unit(0.2, "cm")
-)
-
-studies <- c("BRCA", "THCA", "UCEC")
-techs   <- c("mrna", "meth") 
-
-r1.14_panel_B <- list()
-for (st in studies) {
-
-  tech_heatmaps <- list()
-  for (tc in techs) {
-    sub_df <- pred_feat[study == st & tech == tc]
-  
-    if (nrow(sub_df) == 0) next
-    
-    sub_df$phenotype <- rename_phenotype(sub_df$phenotype)
-    sub_df[, model_id := paste(study, tech, phenotype, a_2, paste0("Iter", iteration), sep = "_")]
-    
-    # Wide format
-    df_wide <- dcast(sub_df, feature ~ model_id, value.var = "l1_norm")
-    df_wide <- na.omit(df_wide)
-
-    mat <- as.matrix(df_wide[, -1, with = FALSE])
-    rownames(mat) <- df_wide$feature
-    
-    # Correlation
-    cor_mat <- cor(mat, method = "pearson")
-    diag(cor_mat) <- NA
-    
-    # Meta
-    meta <- data.frame(model_id = colnames(cor_mat))
-    meta$phenotype <- sapply(strsplit(meta$model_id, "_"), function(x) x[3])
-    meta$ancestry  <- sapply(strsplit(meta$model_id, "_"), function(x) x[4])
-    
-    # Top annotation 
-    if (tc == techs[1]) {
-      anno_col_top <- HeatmapAnnotation(
-        `Comparison` = meta$phenotype,
-        Ancestry = meta$ancestry,
-        col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
-        annotation_name_side = "left",
-        show_annotation_name = TRUE,
-        show_legend = TRUE,
-        simple_anno_size = unit(0.2, "cm"), 
-        annotation_name_gp = gpar(fontsize = 6), 
-        annotation_legend_param = list(`Comparison` = settings, Ancestry = settings)
-      )
-    } else {
-      anno_col_top <- NULL
-    }
-    
-    # Left annotation
-    anno_row_left <- rowAnnotation(
-      `Comparison` = meta$phenotype,
-      Ancestry = meta$ancestry,
-      col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
-      simple_anno_size = unit(0.2, "cm"), 
-      show_annotation_name = FALSE,
-      show_legend = FALSE
-    )
-    
-    # Heatmap
-    ht <- ComplexHeatmap::Heatmap(
-      cor_mat,
-      name = "Pearson",
-
-      col    = colorRamp2(c(-1, 0, 1), c("blue", "white", "red")),
-      na_col = "gray90",
-
-      column_title = st,
-      row_title    = if (tc == "mrna") {"Expression"} else if (tc == "meth") {"Methylation"},
-
-      column_title_side = "top",
-      row_title_side    = "right",
-      
-      cluster_rows    = FALSE,
-      cluster_columns = FALSE,
-      
-      top_annotation  = anno_col_top,
-      left_annotation = anno_row_left,
-      
-      show_row_names    = FALSE,
-      show_column_names = FALSE,
-      
-      heatmap_legend_param = list(
-        at = c(-1, 0 ,1),
-        labels = c("-1", "0", "1"),
-        labels_gp = gpar(fontsize = 6),
-        title_gp = gpar(fontsize = 6),
-        legend_height = unit(1, "cm"),
-        grid_width = unit(0.2, "cm")
-      ),
-      
-      column_names_gp = gpar(fontsize = 6),
-      row_names_gp    = gpar(fontsize = 6),
-      column_title_gp = gpar(fontsize = 6),
-      row_title_gp    = gpar(fontsize = 6),
-
-      # Ht dimensions
-      width  = unit(2.0, "cm"),
-      height = unit(2.0, "cm")
-    )
-    
-    tech_heatmaps[[tc]] <- ht
-  }
-  
-  r1.14_panel_B[[st]] <- Reduce(`%v%`, tech_heatmaps)
-}
-
-# Save
-for (ext in formats) {
-  save_heatmapsDK(
-    plot = r1.14_panel_B,
-    file = file.path(
-      fig_dir, 
-      paste0("r1.14_panel_B.", ext)
-    ),
-    height = 9,
-    width = 16,
-    ncol = 3,
-    bg = "white",
-    dpi = 300
-  )
-}
-
-#### Panel C ------------------------------------------------------------------
-# Checking consistency of the top 100 features across models and iterations
-
-settings <- list(
-  title_gp    = gpar(fontsize = 6),
-  labels_gp   = gpar(fontsize = 6),
-  grid_width  = unit(0.2, "cm"), 
-  grid_height = unit(0.2, "cm")
-)
-
-studies <- c("BRCA", "THCA", "UCEC")
-techs   <- c("mrna", "meth") 
-
-r1.14_panel_C <- list()
-for (st in studies) {
-
-  tech_heatmaps <- list()
-  for (tc in techs) {
-    sub_df <- pred_feat[study == st & tech == tc]
-  
-    if (nrow(sub_df) == 0) next
-    
-    sub_df$phenotype <- rename_phenotype(sub_df$phenotype)
-    sub_df[, model_id := paste(study, tech, phenotype, a_2, paste0("Iter", iteration), sep = "_")]
-    
-    # Top 100 features per model
-    model_names  <- unique(sub_df$model_id)
-    top_100_list <- list()
-    
-    for (mod in model_names) {
-      mod_data            <- sub_df[model_id == mod][order(-abs(l1_norm))]
-      top_features        <- mod_data[l1_norm != 0, feature][1:100]
-      top_100_list[[mod]] <- na.omit(top_features)
-    }
-    
-    # Jaccard matrix
-    n_models <- length(model_names)
-    jaccard_mat <- matrix(NA, nrow = n_models, ncol = n_models, dimnames = list(model_names, model_names))
-    
-    for (i in 1:n_models) {
-      for (j in 1:n_models) {
-        if (i == j) {
-          jaccard_mat[i, j] <- NA 
-        } else {
-          set_A <- top_100_list[[model_names[i]]]
-          set_B <- top_100_list[[model_names[j]]]
-          
-          intersection <- length(intersect(set_A, set_B))
-          union_set    <- length(union(set_A, set_B))
-          
-          jaccard_mat[i, j] <- if (union_set > 0) intersection / union_set else 0
-        }
-      }
-    }
-    
-    # Meta
-    meta <- data.frame(model_id = colnames(jaccard_mat))
-    meta$phenotype <- sapply(strsplit(meta$model_id, "_"), function(x) x[3])
-    meta$ancestry  <- sapply(strsplit(meta$model_id, "_"), function(x) x[4])
-    
-    # Top annotation 
-    if (tc == techs[1]) {
-      anno_col_top <- HeatmapAnnotation(
-        `Comparison` = meta$phenotype,
-        Ancestry     = meta$ancestry,
-        col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
-        annotation_name_side = "left",
-        show_annotation_name = TRUE,
-        show_legend          = TRUE,
-        simple_anno_size     = unit(0.2, "cm"), 
-        annotation_name_gp   = gpar(fontsize = 6), 
-        annotation_legend_param = list(`Comparison` = settings, Ancestry = settings)
-      )
-    } else {
-      anno_col_top <- NULL
-    }
-    
-    # Left annotation
-    anno_row_left <- rowAnnotation(
-      `Comparison` = meta$phenotype,
-      Ancestry = meta$ancestry,
-      col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
-      simple_anno_size = unit(0.2, "cm"), 
-      show_annotation_name = FALSE,
-      show_legend = FALSE
-    )
-    
-    # Heatmap
-    ht <- ComplexHeatmap::Heatmap(
-      jaccard_mat,
-      name = "Jaccard\ntop 100",
-      
-      col    = colorRamp2(c(0, 0.5, 1), c("white", "orange", "red")),
-      na_col = "gray90",
-
-      column_title = st,
-      row_title    = if (tc == "mrna") {"Expression"} else if (tc == "meth") {"Methylation"},
-
-      column_title_side = "top",
-      row_title_side    = "right",
-      
-      cluster_rows    = FALSE,
-      cluster_columns = FALSE,
-      
-      top_annotation  = anno_col_top,
-      left_annotation = anno_row_left,
-      
-      show_row_names    = FALSE,
-      show_column_names = FALSE,
-      
-      heatmap_legend_param = list(
-        at = c(0, 0.5, 1),
-        labels = c("0", "0.5", "1"),
-        labels_gp = gpar(fontsize = 6),
-        title_gp = gpar(fontsize = 6),
-        legend_height = unit(1, "cm"),
-        grid_width = unit(0.2, "cm")
-      ),
-      
-      column_names_gp = gpar(fontsize = 6),
-      row_names_gp    = gpar(fontsize = 6),
-      column_title_gp = gpar(fontsize = 6),
-      row_title_gp    = gpar(fontsize = 6),
-
-      width  = unit(2.0, "cm"),
-      height = unit(2.0, "cm")
-    )
-    
-    tech_heatmaps[[tc]] <- ht
-  }
-  
-  r1.14_panel_C[[st]] <- Reduce(`%v%`, tech_heatmaps)
-}
-
-# Save
-for (ext in formats) {
-  save_heatmapsDK(
-    plot = r1.14_panel_C,
-    file = file.path(
-      fig_dir, 
-      paste0("r1.14_panel_C.", ext)
-    ),
-    height = 9,
-    width = 16,
-    ncol = 3,
-    bg = "white",
-    dpi = 300
-  )
-}
-
-#### Panel D ------------------------------------------------------------------
-# Checking consistency of the top 50 features across models
-
-settings <- list(
-  title_gp    = gpar(fontsize = 6),
-  labels_gp   = gpar(fontsize = 6),
-  grid_width  = unit(0.2, "cm"), 
-  grid_height = unit(0.2, "cm")
-)
-
-studies <- c("BRCA", "THCA", "UCEC")
-techs   <- c("mrna", "meth") 
-
-r1.14_panel_D <- list()
-for (st in studies) {
-
-  tech_heatmaps <- list()
-  for (tc in techs) {
-    sub_df <- pred_feat[study == st & tech == tc]
-  
-    if (nrow(sub_df) == 0) next
-    
-    sub_df$phenotype <- rename_phenotype(sub_df$phenotype)
-    sub_df[, model_id := paste(study, tech, phenotype, a_2, paste0("Iter", iteration), sep = "_")]
-    
-    # Top 50 features per model
-    model_names  <- unique(sub_df$model_id)
-    top_100_list <- list()
-    
-    for (mod in model_names) {
-      mod_data            <- sub_df[model_id == mod][order(-abs(l1_norm))]
-      top_features        <- mod_data[l1_norm != 0, feature][1:50]
-      top_100_list[[mod]] <- na.omit(top_features)
-    }
-    
-    # Jaccard matrix
-    n_models <- length(model_names)
-    jaccard_mat <- matrix(NA, nrow = n_models, ncol = n_models, dimnames = list(model_names, model_names))
-    
-    for (i in 1:n_models) {
-      for (j in 1:n_models) {
-        if (i == j) {
-          jaccard_mat[i, j] <- NA 
-        } else {
-          set_A <- top_100_list[[model_names[i]]]
-          set_B <- top_100_list[[model_names[j]]]
-          
-          intersection <- length(intersect(set_A, set_B))
-          union_set    <- length(union(set_A, set_B))
-          
-          jaccard_mat[i, j] <- if (union_set > 0) intersection / union_set else 0
-        }
-      }
-    }
-    
-    # Meta
-    meta <- data.frame(model_id = colnames(jaccard_mat))
-    meta$phenotype <- sapply(strsplit(meta$model_id, "_"), function(x) x[3])
-    meta$ancestry  <- sapply(strsplit(meta$model_id, "_"), function(x) x[4])
-    
-    # Top annotation
-    if (tc == techs[1]) {
-      anno_col_top <- HeatmapAnnotation(
-        `Comparison` = meta$phenotype,
-        Ancestry = meta$ancestry,
-        col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
-        annotation_name_side = "left",
-        show_annotation_name = TRUE,
-        show_legend = TRUE,
-        simple_anno_size = unit(0.2, "cm"), 
-        annotation_name_gp = gpar(fontsize = 6), 
-        annotation_legend_param = list(`Comparison` = settings, Ancestry = settings)
-      )
-    } else {
-      anno_col_top <- NULL
-    }
-    
-    # Left annotation
-    anno_row_left <- rowAnnotation(
-      `Comparison` = meta$phenotype,
-      Ancestry = meta$ancestry,
-      col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
-      simple_anno_size = unit(0.2, "cm"), 
-      show_annotation_name = FALSE,
-      show_legend = FALSE
-    )
-    
-    # Heatmap
-    ht <- ComplexHeatmap::Heatmap(
-      jaccard_mat,
-      name = "Jaccard\ntop 50",
-      
-      col    = colorRamp2(c(0, 0.5, 1), c("white", "orange", "red")),
-      na_col = "gray90",
-
-      column_title = st,
-      row_title    = if (tc == "mrna") {"Expression"} else if (tc == "meth") {"Methylation"},
-
-      column_title_side = "top",
-      row_title_side    = "right",
-      
-      cluster_rows    = FALSE,
-      cluster_columns = FALSE,
-      
-      top_annotation  = anno_col_top,
-      left_annotation = anno_row_left,
-      
-      show_row_names    = FALSE,
-      show_column_names = FALSE,
-      
-      heatmap_legend_param = list(
-        at = c(0, 0.5, 1),
-        labels = c("0", "0.5", "1"),
-        labels_gp = gpar(fontsize = 6),
-        title_gp = gpar(fontsize = 6),
-        legend_height = unit(1, "cm"),
-        grid_width = unit(0.2, "cm")
-      ),
-      
-      column_names_gp = gpar(fontsize = 6),
-      row_names_gp    = gpar(fontsize = 6),
-      column_title_gp = gpar(fontsize = 6),
-      row_title_gp    = gpar(fontsize = 6),
-
-      width  = unit(2.0, "cm"),
-      height = unit(2.0, "cm")
-    )
-    
-    tech_heatmaps[[tc]] <- ht
-  }
-  
-  r1.14_panel_D[[st]] <- Reduce(`%v%`, tech_heatmaps)
-}
-
-# Save
-for (ext in formats) {
-  save_heatmapsDK(
-    plot = r1.14_panel_D,
-    file = file.path(
-      fig_dir, 
-      paste0("r1.14_panel_D.", ext)
-    ),
-    height = 9,
-    width = 16,
-    ncol = 3,
-    bg = "white",
-    dpi = 300
-  )
-}
-
-#### Panel E (Histogram of model weights for all ancestry-specific genes) ------
-# Robustness of ancestry-specific model weights (across significant genes)
-
-sig_features_dt <- limma_res[
-  coef_id == "interaction" & p_adj < target_alpha, 
-  .(study, tech, phenotype, a_2, feature)
-]
-
-density_sig_df <- merge(
-  pred_feat, 
-  sig_features_dt, 
-  by = c("study", "tech", "phenotype", "a_2", "feature")
-)
-
-r1.14_panel_E <- ggplot(
-  data = density_sig_df, 
+r1.14.5 <- ggplot(
+  data = merge(
+    pred_feat, 
+    limma_res[
+      coef_id == "interaction" & p_adj < target_alpha, 
+      .(study, tech, phenotype, a_2, feature)
+    ], 
+    by = c("study", "tech", "phenotype", "a_2", "feature")
+  ), 
   mapping = aes(
     x = l1_norm,
     y = after_stat(count / tapply(count, PANEL, sum)[PANEL]),
@@ -2943,13 +2015,12 @@ r1.14_panel_E <- ggplot(
   )
 ) +
 geom_histogram(
+  bins = 30
 ) +
 scale_fill_manual(
   values = phenotype_cols
 ) +
 scale_x_continuous(
-  # limits = c(-1, 1),
-  # breaks = c(-1, 0, 1),
   breaks = scales::pretty_breaks(n = 3)
 ) +
 scale_y_continuous(
@@ -2970,7 +2041,7 @@ facet_grid(
 labs(
   x = "L1 normalized weights", 
   y = "Pct. ancestry-specific features",
-  fill = "Comparison"
+  fill = "Cancer comparison"
 ) + 
 theme_CrossAncestryGenPhen(
   legend_key = 1,
@@ -2985,66 +2056,63 @@ theme(
 # Save
 for (ext in formats) {
   ggsaveDK(
-    plot = r1.14_panel_E,
+    plot = r1.14.5,
     file = file.path(
       fig_dir, 
-      paste0(
-        "r1.14_panel_E.", 
-        ext
-      )
+      paste0("r1.14.5.", ext)
     ),
     height = 9,
     width = 16,
     trimmed = FALSE,
-    bg = "white",
-    dpi = 300
+    bg = "transparent"
   )
 }
 
-#### Panel F (Boxplots of model weights for top 5 ancestry-specific genes) -----
-# Robustness of ancestry-specific model weights (individual genes)
-techs <- c("mrna", "meth")
+saveRDS(
+  object = r1.14.5,
+  file = file.path(
+    fig_dir, 
+    "r1.14.5.rds"
+  )
+)
 
-tech_plots <- list()
-for (tc in techs) {
+#### fig. 6 -------------------------------------------------------------------
+p_list <- list()
+for (t in c("mrna", "meth")) {
   
-  top_genes_dt <- limma_res[
+  features <- limma_res[
+      study == "BRCA" & 
+      tech == t &
+      phenotype == "Basal vs non-Basal" &
+      coef_id == "interaction" &
+      p_adj < target_alpha
+    ][order(p_adj), unique(head(feature, 10)), by = .(a_2)]$V1
+
+  
+  dt_bg <- limma_res[
     study == "BRCA" & 
-    tech == tc &
+    tech == t &
     phenotype == "Basal vs non-Basal" &
     coef_id == "interaction" &
-    p_adj < target_alpha
-  ][order(p_adj), .(feature = head(feature, 10)), by = .(a_2)]
+    feature %in% features
+    , .(is_significant = any(p_adj < target_alpha))
+    , by = .(a_2, feature)
+  ][is_significant == TRUE]
   
-  unique_feat <- unique(top_genes_dt$feature)
-  
-  bg_significance <- limma_res[
+  dt_bx <- pred_feat[
     study == "BRCA" & 
-    tech == tc &
+    tech == t &
     phenotype == "Basal vs non-Basal" &
-    coef_id == "interaction" &
-    feature %in% unique_feat
-  , .(
-      is_significant = any(p_adj < target_alpha)
-    ), by = .(a_2, feature)]
-  
-  bg_significance <- bg_significance[is_significant == TRUE]
-  
-  density_df <- pred_feat[
-    study == "BRCA" & 
-    tech == tc &
-    phenotype == "Basal vs non-Basal" &
-    feature %in% unique_feat
+    feature %in% features
   ]
 
-  density_df[, feature := factor(feature, levels = unique_feat)]
-  bg_significance[, feature := factor(feature, levels = unique_feat)]
+  dt_bx[, feature := factor(feature, levels = features)]
+  dt_bg[, feature := factor(feature, levels = features)]
   
-  clean_label <- ifelse(tc == "mrna", "Expression", "Methylation")
-  
-  p <- ggplot() +
+  # Plot
+  p_list[[t]] <- ggplot() +
     geom_rect(
-      data = bg_significance,
+      data = dt_bg,
       mapping = aes(
         xmin = as.numeric(feature) - 0.5, 
         xmax = as.numeric(feature) + 0.5, 
@@ -3056,7 +2124,7 @@ for (tc in techs) {
       inherit.aes = FALSE  
     ) +
     geom_boxplot(
-      data = density_df,
+      data = dt_bx,
       mapping = aes(
         x = feature,
         y = l1_norm
@@ -3073,8 +2141,8 @@ for (tc in techs) {
       values = c("Ancestry-specific (FDR < 0.1)" = "#FFECEC")
     ) +
     labs(
-      title = paste("BRCA", clean_label, "Basal vs non-Basal"),
-      x = if (tc == "mrna") {"Genes"} else if (tc == "meth") {"Methylation sites"},
+      title = paste("BRCA", ifelse(t == "mrna", "Expression", "Methylation"), "Basal vs non-Basal"),
+      x = if (t == "mrna") {"Genes"} else if (t == "meth") {"Methylation sites"},
       y = "L1 normalized weights"
     ) +
     theme_CrossAncestryGenPhen(
@@ -3082,15 +2150,11 @@ for (tc in techs) {
       show_border = TRUE,
       rotate = 45
     )
-  
-  tech_plots[[tc]] <- p
 }
 
-r1.14_panel_F <- wrap_plots(tech_plots, ncol = 2) +
+r1.14.6 <- wrap_plots(p_list, ncol = 2) +
   plot_layout(guides = "collect") +
-  plot_annotation(
-    tag_levels = "a"
-  ) &
+  plot_annotation(tag_levels = "a") &
   theme(
     legend.position = "bottom",
     plot.tag = element_text(size = 10, face = "bold")
@@ -3099,26 +2163,29 @@ r1.14_panel_F <- wrap_plots(tech_plots, ncol = 2) +
 # Save
 for (ext in formats) {
   ggsaveDK(
-    plot = r1.14_panel_F,
+    plot = r1.14.6,
     file = file.path(
       fig_dir, 
-      paste0(
-        "r1.14_panel_F.", 
-        ext
-      )
+      paste0("r1.14.6.", ext)
     ),
     height = 9,
     width = 16,
     trimmed = FALSE,
-    bg = "white",
-    dpi = 300
+    bg = "transparent"
   )
 }
 
+saveRDS(
+  object = r1.14.6,
+  file = file.path(
+    fig_dir, 
+    "r1.14.6.rds"
+  )
+)
 
 ## Reviewer 2 =================================================================
 ### R2.13 ---------------------------------------------------------------------
-#### Panel A (Histogram of log2FC loss ratio) ---------------------------------
+#### fig. 1 -------------------------------------------------------------------
 r2.13.1 <- ggplot(
   data = pred_loss,
   mapping = aes(
@@ -3131,16 +2198,11 @@ geom_histogram(
   color = "black",
   linewidth = 0.1
 ) +
-geom_vline(
-  xintercept = 5,
-  linetype = "dashed",
-  linewidth = 0.3
-) +
 scale_fill_manual(
   values = ancestry_cols
 ) +
 facet_grid(
-  rows = vars(tech),
+  cols = vars(tech),
   labeller = ggplot2::labeller(
     tech = c(
       meth = "Methylation",
@@ -3157,273 +2219,48 @@ theme_CrossAncestryGenPhen(
   legend_key = 1
 )
 
-# Actual loss values
-logloss <- rbindlist(lapply(names(res_dirs), function(study) {
-
-    fp    <- file.path(res_dirs[[study]], "subset_prediction_effect")
-    files <- list.files(fp, "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
-    techs <- sub("_.*$", "", basename(dirname(files)))
-
-    # List of subset stats + tech
-    dts <- Map(function(f,t) {
-      dt <- as.data.table(readRDS(f)$subsets_stats)
-      dt[, tech := t]
-    }, files, techs)
-
-    # Compute log losses → fractional summaries → bind
-    ll <- lapply(dts, function(dt)
-      dt[, .(logloss = mn_log_loss_vec(
-        truth = droplevels(true), estimate = prob, event_level = "second")),
-        by = .(iteration, coef_id, g_1, g_2, a_1, a_2, tech)]
-    )
-
-  # Add phenotype and study
-  out <- rbindlist(ll)
-  out[, phenotype := gsub("_", "-", paste(g_1, "vs", g_2))]
-  out[, study := study] 
-  out
-}), use.names = TRUE, fill = TRUE)
-
-r2.13.2.1 <- ggplot(
-  data = logloss[
-    study %in% c("BRCA") &
-    tech %in% c("mrna") &
-    phenotype %in% c("Basal vs non-Basal") &
-    a_2 %in% c("AMR")
-  ],
-  mapping = aes(
-    x = a_2,
-    y = logloss,
-    fill = coef_id
-  )
-) + 
-stat_summary(
-  fun = "mean",
-  geom = "bar",
-  position = position_dodge(width = 0.9)
-) +
-facet_grid(
-  cols = vars(tech),
-  rows = vars(phenotype),
-  labeller = ggplot2::labeller(
-    tech = c(
-      meth = "BRCA Methylation",
-      mrna = "BRCA Expression"
-    ),
-    phenotype = vs_newline
-  )
-) +
-scale_fill_manual(
-    values = c(
-      "relationship_Y" = "orange",
-      "relationship_X" = "#0072B2"
-    ),
-    breaks = c(
-      "relationship_X",
-      "relationship_Y"
-    ),
-    labels = c(
-      "Validation",
-      "Inference"
-    ),
-) +
-labs(
-  x = "Ancestry",
-  y = "Mean log loss",
-  fill = "Performance"
-) +
-theme_CrossAncestryGenPhen(
-  legend_key = 1,
-  show_borders = TRUE,
-  plot.margin = margin(0, 0, 0, 0)
-)
-
-r2.13.2.2 <- ggplot(
-  data = logloss[
-    study %in% c("UCEC") &
-    tech %in% c("meth") &
-    phenotype %in% c("Normal vs Primary") &
-    a_2 %in% c("AFR")
-  ],
-  mapping = aes(
-    x = a_2,
-    y = logloss,
-    fill = coef_id
-  )
-) + 
-stat_summary(
-  fun = "mean",
-  geom = "bar",
-  position = position_dodge(width = 0.9)
-) +
-scale_fill_manual(
-    values = c(
-      "relationship_Y" = "orange",
-      "relationship_X" = "#0072B2"
-    ),
-    breaks = c(
-      "relationship_X",
-      "relationship_Y"
-    ),
-    labels = c(
-      "Validation",
-      "Inference"
-    ),
-) +
-facet_grid(
-  cols = vars(tech),
-  rows = vars(phenotype),
-  labeller = ggplot2::labeller(
-    tech = c(
-      meth = "UCEC Methylation",
-      mrna = "UCEC Expression"
-    ),
-    phenotype = vs_newline
-  )
-) +
-labs(
-  x = "Ancestry",
-  y = "Mean log loss",
-  fill = "Performance"
-) +
-theme_CrossAncestryGenPhen(
-  legend_key = 1,
-  show_borders = TRUE,
-  plot.margin = margin(0, 0, 0, 0)
-)
-
-r2.13.2.3 <- ggplot(
-  data = logloss[
-    study %in% c("THCA") &
-    tech %in% c("meth") &
-    phenotype %in% c("Normal vs Primary") &
-    a_2 %in% c("AFR")
-  ],
-  mapping = aes(
-    x = a_2,
-    y = logloss,
-    fill = coef_id
-  )
-) + 
-stat_summary(
-  fun = "mean",
-  geom = "bar",
-  position = position_dodge(width = 0.9)
-) +
-scale_fill_manual(
-    values = c(
-      "relationship_Y" = "orange",
-      "relationship_X" = "#0072B2"
-    ),
-    breaks = c(
-      "relationship_X",
-      "relationship_Y"
-    ),
-    labels = c(
-      "Validation",
-      "Inference"
-    ),
-) +
-facet_grid(
-  cols = vars(tech),
-  rows = vars(phenotype),
-  labeller = ggplot2::labeller(
-    tech = c(
-      meth = "THCA Methylation",
-      mrna = "THCA Expression"
-    ),
-    phenotype = vs_newline
-  )
-) +
-labs(
-  x = "Ancestry",
-  y = "Mean log loss",
-  fill = "Performance"
-) +
-theme_CrossAncestryGenPhen(
-  legend_key = 1,
-  show_borders = TRUE,
-  plot.margin = margin(0, 0, 0, 0)
-)
-
-##### Reviewer Figure ---------------------------------------------------------
-r2.13_panel_A <- wrap_plots(
-  r2.13.1,
-  wrap_plots(
-    r2.13.2.1,
-    r2.13.2.2,
-    r2.13.2.3,
-    ncol = 1
-  ) + 
-  plot_layout(guides = "collect"),
-  ncol = 2
-) + 
-plot_layout(
-  widths = c(1, 0.25)
-) + 
-plot_annotation(
-  tag_levels = list(c("a", "b", "", ""))
-) &
-theme(
-  plot.tag = element_text(size = 10, face = "bold")
-)
-
 # Save
 for (ext in formats) {
   ggsaveDK(
-    plot = r2.13_panel_A,
+    plot = r2.13.1,
     file = file.path(
       fig_dir, 
-      paste0("r2.13_panel_A.", ext)
+      paste0("r2.13.1.", ext)
     ),
     height = 9,
     width = 16,
     trimmed = FALSE,
-    bg = "white"
+    bg = "transparent"
   )
 }
 
-#### Panel B (Correlation log2FC loss versus delta AUC) -----------------------
-frac_loss <- pred_loss[
-  ,
-  .(
-    study,
-    phenotype,
-    tech,
-    a_2,
-    frac_mean
+saveRDS(
+  object = r2.13.1,
+  file = file.path(
+    fig_dir, 
+    "r2.13.1.rds"
   )
-][
-  pred_auc[
-    ,
-    .(
-      study,
-      phenotype,
-      tech,
-      a_2,
-      delta_mean
-    )
-  ],
+)
+
+#### fig. 2 -------------------------------------------------------------------
+dt <- pred_loss[, .(study, phenotype, tech, a_2, frac_mean)
+][pred_auc[, .(study, phenotype, tech, a_2, delta_mean)],
   on = .(study, phenotype, tech, a_2)
 ]
 
-# Correlation
-frac_loss_cor <- frac_loss[
-  ,
+dt_corr <- dt[,
   `:=`(
     ancestry_n = .N,
     ancestry_cor = cor_safe(log2(frac_mean), delta_mean, .N)
   ),
   by = .(tech, a_2)
-][
-  ,
+][,
   `:=`(
     across_n = .N,
     across_cor = cor_safe(log2(frac_mean), delta_mean, .N)
   ),
   by = tech
-][
-  ,
+][,
   rbindlist(list(
     unique(.SD[, .(
       tech,
@@ -3438,33 +2275,16 @@ frac_loss_cor <- frac_loss[
       n         = ancestry_n
     )])
   ))
-][
-  ,
-  cor_type := factor(
-    cor_type,
-    levels = c("Across", setdiff(unique(cor_type), "Across"))
-  )
-][
-  ,
-  cor_group := fifelse(
-    cor_type == "Across",
-    "Across",
-    "Ancestry"
-  )
-][
-  ,
-  cor_group := factor(
-    cor_group,
-    levels = c("Across", "Ancestry")
-  )
 ]
 
+dt_corr[, cor_type := factor(cor_type, levels = c("Across", setdiff(unique(cor_type), "Across")))]
+dt_corr[, cor_group := fifelse( cor_type == "Across", "Across", "Ancestry")]
+dt_corr[, cor_group := factor(cor_group, levels = c("Across", "Ancestry"))]
+
 # Plot
-r2.13_panel_B <- wrap_plots(
-  
-  # Scatter plot
+r2.13.2 <- wrap_plots(
   ggplot(
-    data = frac_loss,
+    data = dt,
     mapping = aes(
       x = log2(frac_mean),
       y = delta_mean,
@@ -3473,8 +2293,8 @@ r2.13_panel_B <- wrap_plots(
   ) +
   geom_polygon(
     data = {
-      x <- log2(frac_loss$frac_mean)
-      y <- frac_loss$delta_mean
+      x <- log2(dt$frac_mean)
+      y <- dt$delta_mean
       
       x_lims <- range(x, na.rm = TRUE)
       y_lims <- range(y, na.rm = TRUE)
@@ -3535,10 +2355,8 @@ r2.13_panel_B <- wrap_plots(
     panel.spacing.y = unit(0.15, "lines"),
     legend.margin = margin(0, 0, 0, 0)
   ),
-
-  # Correlation plot
   ggplot(
-    data = frac_loss_cor,
+    data = dt_corr,
     mapping = aes(
       x = cor_type,
       y = cor_value,
@@ -3582,28 +2400,355 @@ r2.13_panel_B <- wrap_plots(
   ),
   ncol = 2
 ) +
-plot_annotation(
-  tag_levels = "a"
-) &
-theme(
-  plot.tag = element_text(face = "bold", size = 10)
-)
+plot_annotation(tag_levels = "a") &
+theme(plot.tag = element_text(face = "bold", size = 10))
 
 # Save
 for (ext in formats) {
   ggsaveDK(
-    plot = r2.13_panel_B,
+    plot = r2.13.2,
     file = file.path(
       fig_dir, 
-      paste0(
-        "r2.13_panel_B.", 
-        ext
-      )
+      paste0("r2.13.2.", ext)
     ),
     height = 7,
     width = 16,
     trimmed = FALSE,
-    bg = "transparent",
-    dpi = 300
+    bg = "transparent"
   )
 }
+
+saveRDS(
+  object = r2.13.2,
+  file = file.path(
+    fig_dir, 
+    "r2.13.2.rds"
+  )
+)
+
+
+## Rerun results ==============================================================
+### res directories           -------------------------------------------------
+res_dirs <- list(
+  BRCA = file.path("results_major_review", "tcga", "analysis", "TCGA_BRCA"),
+  UCEC = file.path("results_major_review", "tcga", "analysis", "TCGA_UCEC"),
+  THCA = file.path("results_major_review", "tcga", "analysis", "TCGA_THCA")
+)
+sum_dir <- file.path("results_major_review", "tcga", "analysis", "summary", paste0("subset_logistic_regression_prediction", "_nsubsets_", n_iter))
+stopifnot(length(unique(dirname(c(unlist(res_dirs), dirname(sum_dir))))) == 1)
+# Create dir
+if (!dir.exists(sum_dir)) dir.create(sum_dir, recursive = TRUE)
+
+cfg_dirs <- list(
+  BRCA = file.path("configs", "tcga", "TCGA_BRCA"),
+  UCEC = file.path("configs", "tcga", "TCGA_UCEC"),
+  THCA = file.path("configs", "tcga", "TCGA_THCA")
+)
+
+### prediction loss fraction  -------------------------------------------------
+if (!file.exists(file = file.path(sum_dir, "pred_loss.rds"))) {
+
+  message("Preparing 'pred_loss' from individual results.")
+  pred_loss <- rbindlist(lapply(names(res_dirs), function(study) {
+
+    fp    <- file.path(res_dirs[[study]], paste0("subset_logistic_regression_prediction", "_nsubsets_", n_iter))
+    files <- list.files(fp, "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
+    techs <- sub("_.*$", "", basename(dirname(files)))
+
+    cfg   <- list.files(cfg_dirs[[study]])
+    message(sprintf("%s found %d/%d files at: %s", study, length(files), length(cfg), fp))
+
+    # List of subset stats + tech
+    dts <- Map(function(f,t) {
+      dt <- as.data.table(readRDS(f)$subsets_stats)
+      dt[, tech := t]
+    }, files, techs)
+
+    # Compute log losses → fractional summaries → bind
+    ll <- lapply(dts, function(dt)
+      dt[, .(logloss = mn_log_loss_vec(
+        truth = droplevels(true), estimate = prob, event_level = "second")),
+        by = .(iteration, coef_id, g_1, g_2, a_1, a_2, tech)]
+    )
+
+    # Summaries
+    fr <- lapply(ll, function(dt) {
+      meta <- unique(dt[, .(g_1, g_2, a_1, a_2, tech)])
+      w <- dcast(dt, iteration ~ coef_id, value.var = "logloss")
+      w[, frac := relationship_Y / relationship_X]
+
+      # Add p-values
+      B <- nrow(w)                                    # nr. of EUR-subsets
+      p_left  <- (1 + sum(w$frac <= 1)) / (B + 1)     # tests frac > 1
+      p_right <- (1 + sum(w$frac >= 1)) / (B + 1)     # tests frac < 1
+      p_two_sided <- min(1, 2 * min(p_left, p_right)) # symmetric test
+
+      sm <- w[, .(
+          frac_mean = mean(frac),
+          frac_q025 = quantile(frac, 0.025),
+          frac_q975 = quantile(frac, 0.975),
+          p_value   = p_two_sided
+      )]
+
+      cbind(meta, sm)
+    })
+
+    # Add phenotype and study
+    out <- rbindlist(fr)
+    out[, phenotype := gsub("_", "-", paste(g_1, "vs", g_2))]
+    out[, study := study] 
+    out
+  }), use.names = TRUE, fill = TRUE)
+
+  # Save
+  saveRDS(
+    object = pred_loss,
+    file = file.path(
+      sum_dir,
+      "pred_loss.rds"
+    )
+  )
+
+} else {
+  message("Loading 'pred_loss' from: ", sum_dir)
+  pred_loss <- readRDS(file = file.path(sum_dir, "pred_loss.rds"))
+}
+
+### prediction probabilities  -------------------------------------------------
+if (!file.exists(file = file.path(sum_dir, "pred_prob.rds"))) {
+
+  message("Preparing 'pred_prob' from individual results.")
+  pred_prob <- rbindlist(lapply(names(res_dirs), function(study) {
+      ## Files 
+      fp    <- file.path(res_dirs[[study]], paste0("subset_logistic_regression_prediction", "_nsubsets_", n_iter))
+      files <- list.files(fp, "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
+      techs <- sub("_.*$", "", basename(dirname(files)))
+
+      cfg   <- list.files(cfg_dirs[[study]])
+      message(sprintf("%s found %d/%d files at: %s", study, length(files), length(cfg), fp))
+
+      # List of subset stats + tech
+      dts <- Map(function(f,t) {
+        dt <- as.data.table(readRDS(f)$subsets_stats)
+        dt[, tech := t]
+      }, files, techs)
+
+      # Output
+      out <- rbindlist(dts)
+      out[, phenotype := gsub("_", "-", paste(g_1, "vs", g_2))]
+      out[, study := study] 
+      out
+  }), use.names = TRUE, fill = TRUE)
+
+  # Save
+  saveRDS(
+    object = pred_prob,
+    file = file.path(
+      sum_dir,
+      "pred_prob.rds"
+    )
+  )
+
+} else {
+  message("Loading 'pred_prob' from: ", sum_dir)
+  pred_prob <- readRDS(file = file.path(sum_dir, "pred_prob.rds"))
+}
+
+### prediction features       -------------------------------------------------
+if (!file.exists(file = file.path(sum_dir, "pred_feat.rds"))) {
+
+  message("Preparing 'pred_feat' from individual results.")
+  pred_feat <- rbindlist(lapply(names(res_dirs), function(study) {
+
+    fp    <- file.path(res_dirs[[study]], paste0("subset_logistic_regression_prediction", "_nsubsets_", n_iter))
+    files <- list.files(fp, "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
+    techs <- sub("_.*$", "", basename(dirname(files)))
+
+    cfg   <- list.files(cfg_dirs[[study]])
+    message(sprintf("%s found %d/%d files at: %s", study, length(files), length(cfg), fp))
+
+    # List of subset stats + tech
+    dts <- Map(function(f,t) {
+      dt <- as.data.table(readRDS(f)$feature_stats)
+      dt[, tech := t]
+      dt[, l1_norm := estimate / sum(abs(estimate)), by = .(iteration)]
+      dt
+    }, files, techs)
+
+    # Add phenotype and study
+    out <- rbindlist(dts)
+    out[, phenotype := gsub("_", "-", paste(g_1, "vs", g_2))]
+    out[, study := study] 
+    out
+  }), use.names = TRUE, fill = TRUE)
+
+  # Save
+  saveRDS(
+    object = pred_feat,
+    file = file.path(
+      sum_dir,
+      "pred_feat.rds"
+    )
+  )
+
+} else {
+  message("Loading 'pred_feat' from: ", sum_dir)
+  pred_feat <- readRDS(file = file.path(sum_dir, "pred_feat.rds"))
+}
+
+### ancestry-specific effects -------------------------------------------------
+if (!file.exists(file = file.path(sum_dir, "limma_res.rds"))) {
+
+  message("Preparing 'limma_res' from individual results.")
+  limma_res <- rbindlist(lapply(names(res_dirs), function(study) {
+    fp <- file.path(res_dirs[[study]], paste0("subset_limma_interaction_effect", "_nsubsets_", n_iter))
+    files <- list.files(fp, pattern = "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
+
+    cfg <- list.files(cfg_dirs[[study]])
+    message(sprintf("%s found %d/%d files at: %s", study, length(files), length(cfg), fp))
+
+    # Load all files
+    all_files <- lapply(files, readRDS)
+    dt <- rbindlist(lapply(all_files, \(x) x$summary_stats), use.names = TRUE, fill = TRUE)
+
+    # Set phenotype
+    dt[, phenotype := fcase(
+      coef_id == "baseline_1", paste0(g_1),
+      coef_id == "baseline_2", paste0(g_2),
+      coef_id == "relationship_1", paste(g_1, "vs", g_2),
+      coef_id == "relationship_2", paste(g_1, "vs", g_2),
+      coef_id == "interaction", paste(g_1, "vs", g_2)
+    )]
+    dt[, phenotype := gsub("_", "-", phenotype)]
+    dt
+  }), fill = TRUE)
+
+  # Save
+  saveRDS(
+    object = limma_res,
+    file = file.path(
+      sum_dir,
+      "limma_res.rds"
+    )
+  )
+
+} else {
+  message("Loading 'limma_res' from: ", sum_dir)
+  limma_res <- readRDS(file = file.path(sum_dir, "limma_res.rds"))
+}
+
+### prediction roc auc        -------------------------------------------------
+if (!file.exists(file = file.path(sum_dir, "pred_auc.rds"))) {
+
+  message("Preparing 'pred_auc' from individual results.")
+  pred_auc <- rbindlist(lapply(names(res_dirs), function(study) {
+
+    fp    <- file.path(res_dirs[[study]], paste0("subset_logistic_regression_prediction", "_nsubsets_", n_iter))
+    files <- list.files(fp, "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
+    techs <- sub("_.*$", "", basename(dirname(files)))
+
+    cfg   <- list.files(cfg_dirs[[study]])
+    message(sprintf("%s found %d/%d files at: %s", study, length(files), length(cfg), fp))
+
+    # List of subset stats + tech
+    dts <- Map(function(f,t) {
+      dt <- as.data.table(readRDS(f)$summary_stats)
+      dt[, tech := t]
+    }, files, techs)
+
+    # Add phenotype and study
+    out <- rbindlist(dts)
+    out[, phenotype := gsub("_", "-", paste(g_1, "vs", g_2))]
+    out[, study := study] 
+    out
+  }), use.names = TRUE, fill = TRUE)
+
+  # Save
+  saveRDS(
+    object = pred_auc,
+    file = file.path(
+      sum_dir,
+      "pred_auc.rds"
+    )
+  )
+
+} else {
+  message("Loading 'pred_auc' from: ", sum_dir)
+  pred_auc <- readRDS(file = file.path(sum_dir, "pred_auc.rds"))
+}
+
+
+pred_loss_rerun <- pred_loss
+
+## Reviewer 1 =================================================================
+### R1.07 ---------------------------------------------------------------------
+#### fig. 1 -------------------------------------------------------------------
+pred_loss_compare <- merge(
+  pred_loss_orig[tech == "meth"], 
+  pred_loss_rerun[tech == "meth"], 
+  by = c("study", "phenotype", "tech", "a_2"),
+  suffixes = c("_orig", "_rerun"),
+  all = TRUE
+)
+
+r1.07.1 <- ggplot(
+  data = pred_loss_compare,
+  mapping = aes(
+    x = frac_mean_orig, 
+    y = frac_mean_rerun
+    )
+  ) +
+  geom_abline(
+    intercept = 0, 
+    slope = 1, 
+    linetype = "dashed", 
+    color = "grey30", 
+    linewidth = 0.3
+  ) +
+  geom_point(
+    mapping = aes(
+      color = phenotype,
+      shape = a_2
+    )
+  ) +
+  scale_color_manual(
+    values = phenotype_cols
+  ) +
+  facet_grid(
+    cols = vars(study),
+    scales = "free"
+  ) +
+  labs(
+    x = "Fold-change log loss (non-EUR/EUR)\n(across ancestry variance filter)",
+    y = "Fold-change log loss (non-EUR/EUR)\n(wihtin ancestry variance filter)",
+    shape = "Ancestry",
+    color = "Cancer comparison"
+  ) +
+  theme_CrossAncestryGenPhen(
+    legend_key = 1,
+    show_borders = TRUE
+  )
+
+# Save
+for (ext in formats){
+  ggsaveDK(
+    plot = r1.07.1,
+    file = file.path(
+      fig_dir, 
+      paste0("r1.07.1.", ext)
+    ),
+    height = 6,
+    width = 16,
+    trimmed = FALSE,
+    bg = "transparent"
+  )
+}
+
+saveRDS(
+  object = r1.07.1,
+  file = file.path(
+    fig_dir, 
+    "r1.07.1.rds"
+  )
+)
+

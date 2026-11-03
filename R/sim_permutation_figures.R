@@ -401,7 +401,7 @@ p_perm_degs_alpha0.05 <- (
       legend.margin = margin(0, 1, 0, 0)
     )
 ) + 
-plot_layout(heights = c(0.5, 1))
+plot_layout(heights = c(0.3, 1))
 
 # Save
 ggsaveDK(

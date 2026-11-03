@@ -24,7 +24,7 @@ configs <- list.files(
 
 ## Parameters =================================================================
 seed   <- 42
-n_iter <- 20
+n_iter <- 10
 
 sim_grid <- setDT(
     sim_make_grid(
@@ -41,6 +41,7 @@ sim_grid <- setDT(
     verbose    = FALSE
   )
 )
+
 
 # sim_grid <- setDT(
 #     sim_make_grid(

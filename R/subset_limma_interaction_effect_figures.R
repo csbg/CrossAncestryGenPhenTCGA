@@ -20,10 +20,6 @@ suppressPackageStartupMessages({
 ## utils.R ====================================================================
 source("R/utils.R")
 
-## Settings ===================================================================
-alpha   <- 0.1
-formats <- c("svg", "png")
-
 ## Databases ==================================================================
 
 # Prepare probe mapping
@@ -43,30 +39,21 @@ term2gene[, gs_name := {
 # FGSEA database
 fgsea_pathways <- split(term2gene$gene_symbol, term2gene$gs_name)
 
+## Parameters =================================================================
+n_iter       <- 10
+target_alpha <- 0.1
+
+formats <- c("svg", "png")
+
+# Data.table threads
+setDTthreads(threads = 0)
 
 
-# Paper =======================================================================
+## Paper ======================================================================
 message("\nCreating paper figures...")
-
-## Results ====================================================================
-### directories               -------------------------------------------------
-res_dirs <- list(
-  BRCA = file.path("results", "tcga", "analysis", "TCGA_BRCA"),
-  UCEC = file.path("results", "tcga", "analysis", "TCGA_UCEC"),
-  THCA = file.path("results", "tcga", "analysis", "TCGA_THCA")
-)
-sum_dir <- file.path("results", "tcga", "analysis", "summary_subset_limma_interaction_effect")
-stopifnot(length(unique(dirname(c(unlist(res_dirs), sum_dir)))) == 1)
-
-cfg_dirs <- list(
-  BRCA = file.path("configs", "tcga", "TCGA_BRCA"),
-  UCEC = file.path("configs", "tcga", "TCGA_UCEC"),
-  THCA = file.path("configs", "tcga", "TCGA_THCA")
-)
-
-# Dirs
-fig_dir <- file.path("results", "tcga", "figures", "subset_limma_interaction_effect")
-tab_dir <- file.path("results", "tcga", "tables", "subset_limma_interaction_effect")
+### save directories (paper) --------------------------------------------------
+fig_dir <- file.path("results", "tcga", "figures", paste0("subset_limma_interaction_effect", "_nsubsets_", n_iter))
+tab_dir <- file.path("results", "tcga", "tables", paste0("subset_limma_interaction_effect", "_nsubsets_", n_iter))
 
 # Figures
 fig_dir_main <- file.path(fig_dir, "main")
@@ -80,19 +67,38 @@ tab_dir_fig  <- file.path(tab_dir, "fig")
 if (!dir.exists(tab_dir_fig)) dir.create(tab_dir_fig, recursive = TRUE)
 if (!dir.exists(tab_dir_supp)) dir.create(tab_dir_supp, recursive = TRUE)
 
+
+## Results ====================================================================
+### res directories           -------------------------------------------------
+res_dirs <- list(
+  BRCA = file.path("results", "tcga", "analysis", "TCGA_BRCA"),
+  UCEC = file.path("results", "tcga", "analysis", "TCGA_UCEC"),
+  THCA = file.path("results", "tcga", "analysis", "TCGA_THCA")
+)
+sum_dir <- file.path("results", "tcga", "analysis", "summary", paste0("subset_limma_interaction_effect", "_nsubsets_", n_iter))
+stopifnot(length(unique(dirname(c(unlist(res_dirs), dirname(sum_dir))))) == 1)
+# Create dir
+if (!dir.exists(sum_dir)) dir.create(sum_dir, recursive = TRUE)
+
+cfg_dirs <- list(
+  BRCA = file.path("configs", "tcga", "TCGA_BRCA"),
+  UCEC = file.path("configs", "tcga", "TCGA_UCEC"),
+  THCA = file.path("configs", "tcga", "TCGA_THCA")
+)
+
 ### ancestry-specific effects -------------------------------------------------
-if (!file.exists(file = file.path(sum_dir, "summary_limma_res.rds"))) {
+if (!file.exists(file = file.path(sum_dir, "limma_res.rds"))) {
 
   message("Loading 'limma_res' from individual results.")
   limma_res <- rbindlist(lapply(names(res_dirs), function(study) {
-    file_path <- file.path(res_dirs[[study]], "subset_limma_interaction_effect")
-    dge_files <- list.files(file_path, pattern = "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
+    fp    <- file.path(res_dirs[[study]], paste0("subset_limma_interaction_effect","_nsubsets_", n_iter))
+    files <- list.files(fp, pattern = "dge_res\\.rds$", recursive = TRUE, full.names = TRUE)
 
     cfg <- list.files(cfg_dirs[[study]])
-    message(sprintf("%s found %d/%d files.", study, length(dge_files), length(cfg)))
+    message(sprintf("%s found %d/%d files at: %s", study, length(files), length(cfg), fp))
 
     # Load all files
-    all_files <- lapply(dge_files, readRDS)
+    all_files <- lapply(files, readRDS)
     dt <- rbindlist(lapply(all_files, \(x) x$summary_stats), use.names = TRUE, fill = TRUE)
 
     # Set phenotype
@@ -112,28 +118,22 @@ if (!file.exists(file = file.path(sum_dir, "summary_limma_res.rds"))) {
     object = limma_res,
     file = file.path(
       sum_dir,
-      "summary_limma_res.rds"
+      "limma_res.rds"
     )
   )
 
 } else {
   message("Loading 'limma_res' from: ", sum_dir)
-  limma_res <- readRDS(file = file.path(sum_dir, "summary_limma_res.rds"))
+  limma_res <- readRDS(file = file.path(sum_dir, "limma_res.rds"))
 }
 
 
+limma_res_orig <- limma_res
+
 ## Main Figure 3 ==============================================================
 ### panel A -------------------------------------------------------------------
-nr_degs <- limma_res[
-  ,
-  .(
-    alpha = alpha,
-    nr_degs = sum(p_adj < alpha)
-  ),
-  by = .(
-    study, phenotype, 
-    tech, coef_id, a_2
-  )
+nr_degs <- limma_res[, nr_degs := sum(p_adj < target_alpha),
+  by = .(study, phenotype, tech, coef_id, a_2)
 ]
 
 # Plot
@@ -146,7 +146,6 @@ main3_panel_A <- ggplot(
 geom_tile(
   data = nr_degs[
     coef_id %in% "interaction" & 
-    alpha == alpha &
     nr_degs == 0
   ],
   mapping = aes(
@@ -167,7 +166,6 @@ ggnewscale::new_scale_fill() +
 geom_tile(
   data = nr_degs[
     coef_id %in% "interaction" &
-    alpha == alpha &
     nr_degs != 0
   ],
   mapping = aes(
@@ -443,7 +441,7 @@ facet_grid(
   rows = vars(cancer_dom)
 ) + 
 labs(
-  y = "Differntial expression (log2FC)",
+  y = "Differential expression (log2FC)",
   x = "Phenotype"
 ) +
 theme_CrossAncestryGenPhen(
@@ -479,7 +477,7 @@ saveRDS(
 )
 
 ### panel C -------------------------------------------------------------------
-effect_grps_pct <- summarize_effects(limma_res, alpha = alpha)
+effect_grps_pct <- summarize_effects(limma_res, alpha = target_alpha)
 
 # Plot
 main3_panel_C <- ggplot(
@@ -607,7 +605,7 @@ main3_panel_D <- wrap_plots(
         tech == "mrna" & 
         phenotype == "Basal vs non-Basal" & 
         coef_id == "interaction" & 
-        p_adj < alpha,
+        p_adj < target_alpha,
         feature
       ]
     ][, 
@@ -629,7 +627,7 @@ main3_panel_D <- wrap_plots(
   ) +
   geom_point() +
   scale_color_gradient2(
-    name = "log2FC  ",
+    name = expression(log[2] *  ( "fold-change" )),
     low = "#4575b4",
     mid = "white",
     high = "#d73027",
@@ -637,8 +635,8 @@ main3_panel_D <- wrap_plots(
     breaks = scales::pretty_breaks(n = 3)
   ) +
   scale_size_continuous(
-    name = expression(P.adj ~ "-log"[10] * ""),
-    range = c(0.5, 1.4)
+    name = expression(-log[10] * ( "adj. p-value" )),
+    range = c(0, 1.1)
   ) +
   facet_grid(
     rows  = vars(coef_id),
@@ -724,7 +722,7 @@ feats <- c(
   "LRRC34",    # non-EUR enhances | EAS
   "TNF",       # non-EUR enhances | EAS
   "BBS2",      # non-EUR enhances | AFR
-  "CDKN2B",    # non-EUR enhances | AFR
+  "CSPG4",     # Minor interaction | EAS
   "ACSS1",     # non-EUR enhances | AFR
   "RNASEH2B",  # Cancer reverts | EAS
   "CDKAL1",    # Cancer reverts | EAS
@@ -790,7 +788,7 @@ data_expr <- effect_grps_pct$x_sig[
   , `:=`(
     a_2 = factor(a_2, levels = c("EUR", setdiff(unique(a_2), "EUR"))),
     feature = factor(feature, levels = feats),
-    sig = fifelse(p_adj < alpha, "*", "n.s.")
+    sig = fifelse(p_adj < target_alpha, "*", "n.s.")
   )
 ][, 
   x := as.numeric(a_2)
@@ -861,7 +859,7 @@ main3_panel_E <- ggplot(
 geom_rect(
   data = unique(
     data_expr[
-      p_adj < alpha, 
+      p_adj < target_alpha, 
       .(feature, x, effect_group)
     ]
   ),
@@ -938,7 +936,7 @@ saveRDS(
 )
 
 ### panel F -------------------------------------------------------------------
-data_fgsea <- rbindlist(
+gsea <- rbindlist(
   limma_res[
     coef_id == "interaction"
   ][
@@ -978,7 +976,7 @@ data_fgsea <- rbindlist(
 
 # Plot
 main3_panel_F <- ggplot(
-  data = data_fgsea[
+  data = gsea[
     study == "BRCA" & 
     phenotype == "Basal vs non-Basal" &
     padj < 0.05
@@ -997,11 +995,12 @@ main3_panel_F <- ggplot(
 ) +
 geom_point() +
 scale_size_continuous(
-  name = expression(P.adj ~ "-log"[10] * ""),
-  breaks = scales::pretty_breaks(n = 4),
-  range = c(0.5, 1.8)
+  name = expression(-log[10] * ( "adj. p-value" )),
+  breaks = scales::pretty_breaks(n = 5),
+  range = c(0.0, 2)
 ) +
 scale_color_gradient2(
+  name = "Normalized\nenrichment\nscore",
   high = "purple",
   mid = "white",
   low = "forestgreen"
@@ -1043,7 +1042,7 @@ for (ext in formats){
       paste0("main3_panel_F.", ext)
     ),
     height = 6,
-    width = 7,
+    width = 7.1,
     trimmed = FALSE,
     bg = "transparent"
   )
@@ -1062,12 +1061,12 @@ saveRDS(
 ### supp. 1 -------------------------------------------------------------------
 nr_degs <- limma_res[
   coef_type == "interaction",
-  .(i_count = uniqueN(feature[p_adj <= alpha])),
+  .(i_count = uniqueN(feature[p_adj <= target_alpha])),
   by = .(study, tech, a_2, g_1, g_2, phenotype)
 ][
   limma_res[
     coef_type == "baseline",
-    .(b_count = uniqueN(feature[p_adj <= alpha])),
+    .(b_count = uniqueN(feature[p_adj <= target_alpha])),
     by = .(study, tech, a_2, g_1, g_2)
   ],
   on = .(study, tech, a_2, g_1, g_2)
@@ -1076,9 +1075,7 @@ nr_degs <- limma_res[
     lb = log10(b_count + 1),
     li = log10(i_count + 1)
   )
-][
-  , alpha := alpha
-][]
+]
 
 # Correlation
 nr_degs_cor <- nr_degs[
@@ -1097,14 +1094,12 @@ nr_degs_cor <- nr_degs[
   , rbindlist(list(
       unique(.SD[, .(
         tech,
-        alpha,
         cor_type  = "Across",
         cor_value = across_cor,
         n         = across_n
       )]),
       unique(.SD[, .(
         tech,
-        alpha,
         cor_type  = a_2,
         cor_value = ancestry_cor,
         n         = ancestry_n
@@ -1122,9 +1117,7 @@ nr_degs_cor <- nr_degs[
     cor_group, 
     levels = c("Across", "Ancestry")
   )
-][
-  , alpha := alpha
-][]
+]
 
 # Plot
 main3_supp1 <- wrap_plots(
@@ -1429,7 +1422,7 @@ logFC_cor <- effect_grps_pct$x_sig[
         tech == "mrna" & 
         phenotype == "Basal vs non-Basal" & 
         coef_id == "interaction" & 
-        p_adj < alpha, 
+        p_adj < target_alpha, 
         feature
       ]
     ],
@@ -1500,8 +1493,7 @@ for (ext in formats) {
     height = 9,
     width = 16,
     ncol = 2,
-    bg = "transparent",
-    dpi = 300
+    bg = "transparent"
   )
 }
 
@@ -1515,7 +1507,7 @@ saveRDS(
 
 ### supp. 4 -------------------------------------------------------------------
 main3_supp4 <- ggplot(
-  data = data_fgsea[
+  data = gsea[
     padj < 0.05,
     .(n_pathways = uniqueN(pathway)),
     by = .(tech, a_2)
@@ -1589,7 +1581,7 @@ for (t in c("mrna", "meth")) {
   for (nm in names(groups)) {
 
     dt <- groups[[nm]]
-    dt <- dt[p_adj < alpha]
+    dt <- dt[p_adj < target_alpha]
 
     sheet <- paste(unique(dt$g_1), "vs",unique(dt$g_2), unique(dt$a_2), sep = "_")
     sheet <- gsub("[\\[\\]\\*\\?/\\\\:]", "_", sheet)
@@ -1610,4 +1602,9 @@ for (t in c("mrna", "meth")) {
   )
 }
 
+### sample number           ---------------------------------------------------
+sample_nr <- read.csv(file.path(sum_dir, "sample_n.csv"))
+names(sample_nr)[names(sample_nr) == "a_col"] <- "ancestry"
+names(sample_nr)[names(sample_nr) == "g_col"] <- "cancer"
 
+write.xlsx(sample_nr, file = file.path(tab_dir_supp, "sample_nr.xlsx"))

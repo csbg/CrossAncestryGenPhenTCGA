@@ -22,8 +22,8 @@ configs <- list.files(
 
 ## Parameters =================================================================
 seed   <- 42
-n_iter <- 20
-n_perm <- 20
+n_iter <- 10
+n_perm <- 10
 
 # Max perm. retires
 n_retries <- 10
@@ -88,7 +88,7 @@ for (config_file in configs) {
     a_col = cfg$a_col,
     g_levels = c(cfg$g1, cfg$g2),
     a_levels = c(cfg$a1, cfg$a2),
-    covariates = NULL,
+    covariates = unlist(cfg$covariates),
     omit_na = TRUE,
     auto_cast = TRUE,
     plot = FALSE,
@@ -135,7 +135,11 @@ for (config_file in configs) {
   skip_config    <- FALSE
 
   while (success_count < n_perm) {
-    attempt_count <- attempt_count + 1
+    current_perm_id <- success_count + 1
+    
+
+    failed_retries <- failed_retries + 1
+    attempt_count  <- attempt_count + 1
 
     # Set new seed
     seed_new <- seed + attempt_count
@@ -159,25 +163,21 @@ for (config_file in configs) {
         covariates = unlist(cfg$covariates),
         n_iter = n_iter,
         seed = seed_new,
-        perm_id = success_count + 1,
+        perm_id = current_perm_id,
         kind = "perm"
       )
 
-      # Update counter
+      message(sprintf("\tperm. id: %d (success on try %d)", current_perm_id, failed_retries))
       success_count  <- success_count + 1
+      perm_res_list[[success_count]] <- res_one
+      
       failed_retries <- 0
 
-      # Add 
-      message(sprintf("\tperm. id: %d (success with seed: %d after %d attempts)", success_count, seed_new, attempt_count))
-      perm_res_list[[success_count]] <- res_one
-
     }, error = function(e) {
-      failed_retries <<- failed_retries + 1
-      message(sprintf("\tAttempt %d (seed: %d) failed due to collinearity (failed retries row: %d/%d). Trying next...", attempt_count, seed_new, failed_retries, n_retries))
+      message(sprintf("\t\tTry %d/%d for perm. id %d failed due to collinearity. Trying next...", failed_retries, n_retries, current_perm_id))
       
-      # Skript break after n retries
       if (failed_retries >= n_retries) {
-        message(sprintf("\tWarning: Skipping '%s' because %d consecutive permutations failed.", config_file, n_retries))
+        message(sprintf("\tWarning: Skipping '%s' because perm. id %d failed %d times.", config_file, current_perm_id, n_retries))
         skip_config <<- TRUE
       }
       return(NULL) 
@@ -185,6 +185,7 @@ for (config_file in configs) {
 
     if (skip_config) break
   }
+
 
   if (skip_config) next
 

@@ -130,7 +130,6 @@ if (!file.exists(file = file.path(sum_dir, "limma_res.rds"))) {
 
 limma_res_orig <- limma_res
 
-
 ## Main Figure 3 ==============================================================
 ### panel A -------------------------------------------------------------------
 nr_degs <- limma_res[, nr_degs := sum(p_adj < target_alpha),
@@ -442,7 +441,7 @@ facet_grid(
   rows = vars(cancer_dom)
 ) + 
 labs(
-  y = "Differntial expression (log2FC)",
+  y = "Differential expression (log2FC)",
   x = "Phenotype"
 ) +
 theme_CrossAncestryGenPhen(
@@ -723,7 +722,7 @@ feats <- c(
   "LRRC34",    # non-EUR enhances | EAS
   "TNF",       # non-EUR enhances | EAS
   "BBS2",      # non-EUR enhances | AFR
-  "CDKN2B",    # non-EUR enhances | AFR
+  "CSPG4",     # Minor interaction | EAS
   "ACSS1",     # non-EUR enhances | AFR
   "RNASEH2B",  # Cancer reverts | EAS
   "CDKAL1",    # Cancer reverts | EAS
@@ -1885,7 +1884,7 @@ gsea_corr <- gsea_compare[, {
   }
   .(corr = res_cor)
 }, by = .(study, phenotype, a_2)
-][, group_label := paste0(phenotype, " (", a_2, ")")]
+]
 
 # Plot
 r1.07.2 <- wrap_plots(
@@ -1962,7 +1961,7 @@ r1.07.2 <- wrap_plots(
   geom_tile(
     data = gsea_corr[is.na(corr)],
     mapping = aes(
-      fill = "Comp. not available in both"
+      fill = "Not available in both"
     ),
     color = "black", 
     linewidth = 0.1
@@ -1970,7 +1969,7 @@ r1.07.2 <- wrap_plots(
   scale_fill_manual(
     name = NULL,
     values = c(
-      "Comp. not available in both" = "grey90"
+      "Not available in both" = "grey90"
     )
   ) + 
   facet_grid(
@@ -1995,7 +1994,7 @@ r1.07.2 <- wrap_plots(
   ),
   ncol = 2
 ) + 
-plot_layout(widths = c(1, 0.5)) +
+plot_layout(widths = c(1, 0.3)) +
 plot_annotation(tag_levels = "a") &
 theme(
   plot.tag = element_text(size = 10, face = "bold")
