@@ -57,7 +57,7 @@ if (!dir.exists(tab_dir_supp)) dir.create(tab_dir_supp, recursive = TRUE)
 
 
 ## Results ====================================================================
-### res directories           -------------------------------------------------
+### res directories -----------------------------------------------------------
 res_dirs <- list(
   BRCA = file.path("results", "tcga", "analysis", "TCGA_BRCA"),
   UCEC = file.path("results", "tcga", "analysis", "TCGA_UCEC"),
@@ -74,7 +74,7 @@ cfg_dirs <- list(
   THCA = file.path("configs", "tcga", "TCGA_THCA")
 )
 
-### prediction loss fraction  -------------------------------------------------
+### prediction loss fraction --------------------------------------------------
 if (!file.exists(file = file.path(sum_dir, "pred_loss.rds"))) {
 
   message("Preparing 'pred_loss' from individual results.")
@@ -143,7 +143,7 @@ if (!file.exists(file = file.path(sum_dir, "pred_loss.rds"))) {
   pred_loss <- readRDS(file = file.path(sum_dir, "pred_loss.rds"))
 }
 
-### prediction probabilities  -------------------------------------------------
+### prediction probabilities --------------------------------------------------
 if (!file.exists(file = file.path(sum_dir, "pred_prob.rds"))) {
 
   message("Preparing 'pred_prob' from individual results.")
@@ -183,7 +183,7 @@ if (!file.exists(file = file.path(sum_dir, "pred_prob.rds"))) {
   pred_prob <- readRDS(file = file.path(sum_dir, "pred_prob.rds"))
 }
 
-### prediction features       -------------------------------------------------
+### prediction features -------------------------------------------------------
 if (!file.exists(file = file.path(sum_dir, "pred_feat.rds"))) {
 
   message("Preparing 'pred_feat' from individual results.")
@@ -266,7 +266,7 @@ if (!file.exists(file = file.path(sum_dir, "limma_res.rds"))) {
   limma_res <- readRDS(file = file.path(sum_dir, "limma_res.rds"))
 }
 
-### prediction roc auc        -------------------------------------------------
+### prediction roc auc ---------------------------------------------------------
 if (!file.exists(file = file.path(sum_dir, "pred_auc.rds"))) {
 
   message("Preparing 'pred_auc' from individual results.")
@@ -461,8 +461,16 @@ for (t in c("meth", "mrna")) {
     perm_auc[study == "BRCA" & tech == t & type == "Permuted", .(a_2, set, phenotype_p, tech, CI_upper)],
     by = c("a_2", "set", "phenotype_p", "tech")
   )
-  
-  # Combine conditions: Inconclusive if error bar cross OR any group sample size < 5
+
+  # Identify inconclusive prediction tasks
+  inconclusive_tasks <- unique(perf_overlap[CI_upper >= AUC_mean, .(a_2, phenotype_p)])
+  conclusive_tasks   <- unique(perf_overlap[CI_upper < AUC_mean, .(a_2, phenotype_p)])
+
+  # Filter plotting data (comment out these lines to include all tasks)
+  perm_auc_plot <- perm_auc[study == "BRCA" & tech == t][conclusive_tasks, on = .(a_2, phenotype_p), nomatch = 0]
+  sample_n_plot <- sample_n[study == "BRCA" & tech == t & a_col %in% unique(perm_auc$a_2)][conclusive_tasks,on = .(a_col = a_2, phenotype = phenotype_p), nomatch = 0]
+
+  # Inconclusive if error bar cross actual AUC perfomance
   inconclusive_c1 <- perf_overlap[CI_upper >= AUC_mean]
   inconclusive_c1[, a_2 := factor(a_2, levels = levels(factor(perm_auc$a_2)))]
   
@@ -473,19 +481,12 @@ for (t in c("meth", "mrna")) {
 
   # Identify observed bars that are inconclusive
   inconclusive_bars <- merge(
-    perm_auc[
-      study == "BRCA" &
-        tech == t &
-        type == "Observed",
-      .(a_2, set, phenotype_p, AUC_mean)
-    ],
-    inconclusive_c1[
-      , .(a_2, phenotype_p)
-    ],
+    perm_auc[study == "BRCA" & tech == t & type == "Observed", .(a_2, set, phenotype_p, AUC_mean)],
+    inconclusive_c1[, .(a_2, phenotype_p)],
     by = c("a_2", "phenotype_p"),
     allow.cartesian = TRUE
   )
-
+  
   inconclusive_bars[, inconclusive_fill := fifelse(
     set == "Validation (EUR)",
     "Inconclusive Validation",
@@ -497,7 +498,7 @@ for (t in c("meth", "mrna")) {
     mapping = aes(x = a_2)
   ) +
   geom_col(
-    data = perm_auc[
+    data = perm_auc_plot[
       study == "BRCA" &
       tech == t &
       type == "Observed"
@@ -510,20 +511,20 @@ for (t in c("meth", "mrna")) {
     width = 0.9,
     linewidth = 0
   ) +
-  geom_col(
-    data = inconclusive_bars,
-    mapping = aes(
-      y = AUC_mean,
-      group = set,
-      fill = inconclusive_fill,
-      alpha = "Inconclusive"
-    ),
-    position = position_dodge(width = 0.9),
-    width = 0.9,
-    color = NA
-  ) +
+  # geom_col(
+  #   data = inconclusive_bars,
+  #   mapping = aes(
+  #     y = AUC_mean,
+  #     group = set,
+  #     fill = inconclusive_fill,
+  #     alpha = "Inconclusive"
+  #   ),
+  #   position = position_dodge(width = 0.9),
+  #   width = 0.9,
+  #   color = NA
+  # ) +
   geom_errorbar(
-    data = perm_auc[
+    data = perm_auc_plot[
       study == "BRCA" &
       tech == t &
       type == "Permuted"
@@ -539,7 +540,7 @@ for (t in c("meth", "mrna")) {
     linewidth = 0.3
   ) +
   geom_point(
-    data = perm_auc[
+    data = perm_auc_plot[
       study == "BRCA" &
       tech == t &
       type == "Permuted"
@@ -554,7 +555,7 @@ for (t in c("meth", "mrna")) {
     size = 0.8
   ) +
   scale_fill_manual(
-    name = "Performance",
+    name = "Model performance",
     values = c(
       "Inference (non-EUR)" = "orange",
       "Validation (EUR)" = "#0072B2",
@@ -584,9 +585,9 @@ for (t in c("meth", "mrna")) {
     guide = guide_legend(
       order = 2,
       override.aes = list(
-        shape = c(18, 22),
-        fill = c("black", "grey85"),
-        color = c("black", "grey85"),
+        shape = 18,      # c(18, 22),
+        fill = "black",  # c("black", "grey85"),
+        color = "black", # c("black", "grey85"),
         alpha = 1
       )
     )
@@ -626,7 +627,7 @@ for (t in c("meth", "mrna")) {
   
   # Plot sample sizes
   p_c2 <- ggplot(
-    data = sample_n[
+    data = sample_n_plot[
       study == "BRCA" &
       tech == t &
       a_col %in% unique(perm_auc$a_2)
@@ -692,7 +693,7 @@ for (t in c("meth", "mrna")) {
 
   # Tech title
   p_c3 <- ggplot(
-    data = sample_n[
+    data = sample_n_plot[
       study == "BRCA" &
       tech == t &
       a_col %in% unique(perm_auc$a_2)
@@ -1294,7 +1295,7 @@ saveRDS(
 
 
 ## Supplementary Table 4 ======================================================
-### sample number           ---------------------------------------------------
+### sample number -------------------------------------------------------------
 sample_nr <- read.csv(file.path(sum_dir, "sample_n.csv"))
 names(sample_nr)[names(sample_nr) == "a_col"] <- "ancestry"
 names(sample_nr)[names(sample_nr) == "g_col"] <- "cancer"
@@ -1315,28 +1316,137 @@ if (!dir.exists(tab_dir)) dir.create(tab_dir, recursive = TRUE)
 ## Reviewer 1 =================================================================
 ### R1.11 ---------------------------------------------------------------------
 #### fig. 1 -------------------------------------------------------------------
+r1.11.1 <- wrap_plots(
+  ggplot(
+    data = pred_feat, 
+    mapping = aes(
+      y = estimate, 
+      x = rename_phenotype(phenotype),
+      color = a_2
+    )
+  ) +
+  geom_boxplot(
+    linewidth = 0.1,
+    outlier.size = 0.1
+  ) +
+  scale_color_manual(
+    name = "Ancestry",
+    values = ancestry_cols
+  ) +
+  scale_y_continuous(
+    breaks = scales::pretty_breaks(n = 3)
+  ) +
+  ggh4x::facet_grid2(
+    rows = vars(tech),
+    cols = vars(study),
+    scales = "free",
+    independent = "y",
+    labeller = labeller(
+      tech = c(
+        meth = "Methylation",
+        mrna = "Expression"
+      )
+    )
+  ) +
+  labs(
+    y = "Raw model weights", 
+    x = "Comparison"
+  ) +
+  theme_CrossAncestryGenPhen(
+    legend_key = 1,
+    rotate = 45,
+    show_borders = TRUE
+  ) +
+  theme(
+    plot.margin = margin(0, 0, 0, 0),
+    axis.title.x = element_blank(),
+    axis.text.x = element_blank()
+  ),
+  ggplot(
+    data = pred_feat, 
+    mapping = aes(
+      y = l1_norm, 
+      x = rename_phenotype(phenotype),
+      color = a_2
+    )
+  ) +
+  geom_boxplot(
+    linewidth = 0.1,
+    outlier.size = 0.1
+  ) +
+  scale_color_manual(
+    name = "Ancestry",
+    values = ancestry_cols
+  ) +
+  scale_y_continuous(
+    breaks = scales::pretty_breaks(n = 3)
+  ) +
+  ggh4x::facet_grid2(
+    rows = vars(tech),
+    cols = vars(study),
+    scales = "free",
+    independent = "y",
+    labeller = labeller(
+      tech = c(
+        meth = "Methylation",
+        mrna = "Expression"
+      )
+    )
+  ) +
+  labs(
+    y = "L1 norm. model weights", 
+    x = "Comparison"
+  ) +
+  theme_CrossAncestryGenPhen(
+    legend_key = 1,
+    rotate = 45,
+    show_borders = TRUE
+  ) +
+  theme(
+    plot.margin = margin(0, 0, 0, 0),
+    strip.text.x = element_blank()
+  ),
+  ncol = 1
+) + 
+plot_layout(guides = "collect") +
+plot_annotation(tag_levels = "a") &
+theme(plot.tag = element_text(face = "bold", size = 10))
+
+# Save
+for (ext in formats){
+  ggsaveDK(
+    plot = r1.11.1,
+    file = file.path(
+      fig_dir, 
+      paste0("r1.11.1.", ext)
+    ),
+    height = 10,
+    width = 16,
+    trimmed = FALSE,
+    bg = "transparent"
+  )
+}
+
+saveRDS(
+  object = r1.11.1,
+  file = file.path(
+    fig_dir, 
+    "r1.11.1.rds"
+  )
+)
+
+#### fig. 2 -------------------------------------------------------------------
 ht_list <- list()
 for (t in c("mrna", "meth")) {
 
-  calc_cb_mat <- function(m) {
-    n <- ncol(m)
-    res <- matrix(NA, n, n, dimnames = list(colnames(m), colnames(m)))
-    for(i in 1:n) {
-      for(j in 1:n) {
-        var_i <- var(m[,i])
-        var_j <- var(m[,j])
-        mean_i <- mean(m[,i])
-        mean_j <- mean(m[,j])
-        
-        if(var_i == 0 || var_j == 0) {
-          res[i,j] <- if(var_i == var_j && mean_i == mean_j) 1 else 0
-        } else {
-          v <- var_i / var_j
-          res[i,j] <- 2 / (v + 1/v + (mean_i - mean_j)^2 / sqrt(var_i * var_j + 1e-9))
-        }
-      }
-    }
-    return(res)
+  calc_ccc_mat <- function(m) {
+    mu  <- colMeans(m)
+    cv  <- crossprod(sweep(m, 2, mu)) / nrow(m)
+    v   <- diag(cv)
+    den <- outer(v, v, "+") + outer(mu, mu, "-")^2
+    ccc <- 2 * cv / den
+    ccc[den == 0] <- 1
+    ccc
   }
 
   # Long format
@@ -1349,45 +1459,45 @@ for (t in c("mrna", "meth")) {
   
   # Matrix
   mat     <- as.matrix(dt_wide[, -1])
-  cor_mat <- calc_cb_mat(mat)
+  cor_mat <- calc_ccc_mat(mat)
   diag(cor_mat) <- NA
 
   # Meta
   meta <- data.frame(model_id = colnames(cor_mat), stringsAsFactors = FALSE)
-  meta$metric    <- sapply( strsplit(meta$model_id, ":"), function(x) x[1])
+  meta$metric    <- sapply(strsplit(meta$model_id, ":"), function(x) x[1])
   meta$metric    <- ifelse(meta$metric == "estimate", "Raw", "L1 norm.")
-  meta$study     <- sapply( strsplit(meta$model_id, ":"), function(x) x[2])
-  meta$tech      <- sapply( strsplit(meta$model_id, ":"), function(x) x[3])
-  meta$phenotype <- sapply( strsplit(meta$model_id, ":"), function(x) x[4])
-  meta$ancestry  <- sapply( strsplit(meta$model_id, ":"), function(x) x[5])
-  meta$iteration <- sapply( strsplit(meta$model_id, ":"), function(x) x[6])
+  meta$study     <- sapply(strsplit(meta$model_id, ":"), function(x) x[2])
+  meta$tech      <- sapply(strsplit(meta$model_id, ":"), function(x) x[3])
+  meta$phenotype <- sapply(strsplit(meta$model_id, ":"), function(x) x[4])
+  meta$ancestry  <- sapply(strsplit(meta$model_id, ":"), function(x) x[5])
+  meta$iteration <- sapply(strsplit(meta$model_id, ":"), function(x) x[6])
 
   # Top annotation 
   anno_col_top <- HeatmapAnnotation(
-    `Model weight`      = meta$metric,
-    `Cancer comparison` = meta$phenotype,
-    Ancestry       = meta$ancestry,
-    col = list(`Model weight` = weight_cols, Ancestry = ancestry_cols, `Cancer comparison`  = phenotype_cols),
+    `Model weight` = meta$metric,
+    `Comparison`   = meta$phenotype,
+    `Ancetsry`     = meta$ancestry,
+    col = list(`Model weight` = weight_cols, `Ancetsry` = ancestry_cols, `Comparison`  = phenotype_cols),
     annotation_name_side = "left",
     show_annotation_name = TRUE,
     annotation_name_gp   = gpar(fontsize = 6),
     simple_anno_size     = unit(0.2, "cm"), 
     show_legend = TRUE,
-    annotation_legend_param = list(`Model weight` = settings, `Cancer comparison`  = settings, Ancestry = settings)
+    annotation_legend_param = list(`Model weight` = settings, `Comparison` = settings, `Ancetsry` = settings)
   )
 
   # Left annotation
   anno_row_left <- rowAnnotation(
-    `Model weight`      = meta$metric,
-    `Cancer comparison` = meta$phenotype,
-    Ancestry            = meta$ancestry,
-    col = list(`Model weight` = weight_cols, Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
+    `Model weight` = meta$metric,
+    `Comparison`   = meta$phenotype,
+    `Ancetsry`     = meta$ancestry,
+    col = list(`Model weight` = weight_cols, `Ancetsry` = ancestry_cols, `Comparison` = phenotype_cols),
     annotation_name_side = "bottom",
     show_annotation_name = FALSE,
     annotation_name_gp   = gpar(fontsize = 6),
     simple_anno_size = unit(0.2, "cm"), 
     show_legend = FALSE,
-    annotation_legend_param = list(`Model weight` = settings, `Cancer comparison` = settings, Ancestry = settings)
+    annotation_legend_param = list(`Model weight` = settings, `Comparison` = settings, `Ancetsry` = settings)
   )
   
   # Heatmap 
@@ -1438,7 +1548,7 @@ for (ext in formats) {
     plot = ht_list,
     file = file.path(
       fig_dir, 
-      paste0("r1.11.1.", ext)
+      paste0("r1.11.2.", ext)
     ),
     height = 7.5,
     width = 16,
@@ -1451,7 +1561,7 @@ saveRDS(
   object = ht_list,
   file = file.path(
     fig_dir, 
-    "r1.11.1.rds"
+    "r1.11.2.rds"
   )
 )
 
@@ -1485,15 +1595,15 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     # Top annotation 
     if (t == c("meth", "mrna")[1]) {
       anno_col_top <- HeatmapAnnotation(
-        `Cancer comparison` = meta$phenotype,
-        Ancestry            = meta$ancestry,
-        col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
+        `Comparison` = meta$phenotype,
+        Ancestry     = meta$ancestry,
+        col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
         annotation_name_side = "left",
         show_annotation_name = TRUE,
         annotation_name_gp   = gpar(fontsize = 6),
         simple_anno_size     = unit(0.2, "cm"), 
         show_legend = TRUE,
-        annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
+        annotation_legend_param = list(`Comparison` = settings, Ancestry = settings)
       )
     } else {
       anno_col_top <- NULL
@@ -1501,21 +1611,21 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     
     # Left annotation
     anno_row_left <- rowAnnotation(
-      `Cancer comparison` = meta$phenotype,
+      `Comparison` = meta$phenotype,
       Ancestry            = meta$ancestry,
-      col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
+      col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
       annotation_name_side = "bottom",
       show_annotation_name = FALSE,
       annotation_name_gp   = gpar(fontsize = 6),
       simple_anno_size     = unit(0.2, "cm"), 
       show_legend = FALSE,
-      annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
+      annotation_legend_param = list(`Comparison` = settings, Ancestry = settings)
     )
     
     # Heatmap
     ht_t[[t]] <- ComplexHeatmap::Heatmap(
       matrix = cor_mat,
-      name   = "Spearman",
+      name   = "Spearman\ncorrelation",
 
       col    = colorRamp2(c(-1, 0, 1), c("blue", "white", "red")),
       na_col = "gray90",
@@ -1610,15 +1720,15 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     # Top annotation 
     if (t == c("meth", "mrna")[1]) {
       anno_col_top <- HeatmapAnnotation(
-        `Cancer comparison`   = meta$phenotype,
+        `Comparison`   = meta$phenotype,
         Ancestry              = meta$ancestry,
-        col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
+        col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
         annotation_name_side = "left",
         show_annotation_name = TRUE,
         annotation_name_gp   = gpar(fontsize = 6),
         simple_anno_size     = unit(0.2, "cm"), 
         show_legend = TRUE,
-        annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
+        annotation_legend_param = list(`Comparison` = settings, Ancestry = settings)
       )
     } else {
       anno_col_top <- NULL
@@ -1626,21 +1736,21 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     
     # Left annotation
     anno_row_left <- rowAnnotation(
-      `Cancer comparison` = meta$phenotype,
+      `Comparison` = meta$phenotype,
       Ancestry            = meta$ancestry,
-      col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
+      col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
       annotation_name_side = "bottom",
       show_annotation_name = FALSE,
       annotation_name_gp   = gpar(fontsize = 6),
       simple_anno_size     = unit(0.2, "cm"), 
       show_legend = FALSE,
-      annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
+      annotation_legend_param = list(`Comparison` = settings, Ancestry = settings)
     )
     
     # Heatmap
     ht_t[[t]] <- ComplexHeatmap::Heatmap(
       matrix = cor_mat,
-      name   = "Spearman",
+      name   = "Spearman\ncorrealtion",
 
       col    = colorRamp2(c(-1, 0, 1), c("blue", "white", "red")),
       na_col = "gray90",
@@ -1756,15 +1866,15 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     # Top annotation 
     if (t == c("meth", "mrna")[1]) {
       anno_col_top <- HeatmapAnnotation(
-        `Cancer comparison`   = meta$phenotype,
+        `Comparison`   = meta$phenotype,
         Ancestry              = meta$ancestry,
-        col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
+        col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
         annotation_name_side = "left",
         show_annotation_name = TRUE,
         annotation_name_gp   = gpar(fontsize = 6),
         simple_anno_size     = unit(0.2, "cm"), 
         show_legend = TRUE,
-        annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
+        annotation_legend_param = list(`Comparison` = settings, Ancestry = settings)
       )
     } else {
       anno_col_top <- NULL
@@ -1772,15 +1882,15 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     
     # Left annotation
     anno_row_left <- rowAnnotation(
-      `Cancer comparison` = meta$phenotype,
+      `Comparison` = meta$phenotype,
       Ancestry            = meta$ancestry,
-      col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
+      col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
       annotation_name_side = "bottom",
       show_annotation_name = FALSE,
       annotation_name_gp   = gpar(fontsize = 6),
       simple_anno_size     = unit(0.2, "cm"), 
       show_legend = FALSE,
-      annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
+      annotation_legend_param = list(`Comparison` = settings, Ancestry = settings)
     )
     
     # Heatmap
@@ -1902,15 +2012,15 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     # Top annotation 
     if (t == c("meth", "mrna")[1]) {
       anno_col_top <- HeatmapAnnotation(
-        `Cancer comparison`   = meta$phenotype,
+        `Comparison`   = meta$phenotype,
         Ancestry              = meta$ancestry,
-        col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
+        col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
         annotation_name_side = "left",
         show_annotation_name = TRUE,
         annotation_name_gp   = gpar(fontsize = 6),
         simple_anno_size     = unit(0.2, "cm"), 
         show_legend = TRUE,
-        annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
+        annotation_legend_param = list(`Comparison` = settings, Ancestry = settings)
       )
     } else {
       anno_col_top <- NULL
@@ -1918,15 +2028,15 @@ for (s in c("BRCA", "THCA", "UCEC")) {
     
     # Left annotation
     anno_row_left <- rowAnnotation(
-      `Cancer comparison` = meta$phenotype,
+      `Comparison` = meta$phenotype,
       Ancestry            = meta$ancestry,
-      col = list(Ancestry = ancestry_cols, `Cancer comparison` = phenotype_cols),
+      col = list(Ancestry = ancestry_cols, `Comparison` = phenotype_cols),
       annotation_name_side = "bottom",
       show_annotation_name = FALSE,
       annotation_name_gp   = gpar(fontsize = 6),
       simple_anno_size     = unit(0.2, "cm"), 
       show_legend = FALSE,
-      annotation_legend_param = list(`Cancer comparison` = settings, Ancestry = settings)
+      annotation_legend_param = list(`Comparison` = settings, Ancestry = settings)
     )
     
     # Heatmap
@@ -2428,7 +2538,7 @@ saveRDS(
 
 
 ## Rerun results ==============================================================
-### res directories           -------------------------------------------------
+### res directories -----------------------------------------------------------
 res_dirs <- list(
   BRCA = file.path("results_major_review", "tcga", "analysis", "TCGA_BRCA"),
   UCEC = file.path("results_major_review", "tcga", "analysis", "TCGA_UCEC"),
@@ -2445,7 +2555,7 @@ cfg_dirs <- list(
   THCA = file.path("configs", "tcga", "TCGA_THCA")
 )
 
-### prediction loss fraction  -------------------------------------------------
+### prediction loss fraction --------------------------------------------------
 if (!file.exists(file = file.path(sum_dir, "pred_loss.rds"))) {
 
   message("Preparing 'pred_loss' from individual results.")
@@ -2514,7 +2624,7 @@ if (!file.exists(file = file.path(sum_dir, "pred_loss.rds"))) {
   pred_loss <- readRDS(file = file.path(sum_dir, "pred_loss.rds"))
 }
 
-### prediction probabilities  -------------------------------------------------
+### prediction probabilities --------------------------------------------------
 if (!file.exists(file = file.path(sum_dir, "pred_prob.rds"))) {
 
   message("Preparing 'pred_prob' from individual results.")
@@ -2554,7 +2664,7 @@ if (!file.exists(file = file.path(sum_dir, "pred_prob.rds"))) {
   pred_prob <- readRDS(file = file.path(sum_dir, "pred_prob.rds"))
 }
 
-### prediction features       -------------------------------------------------
+### prediction features -------------------------------------------------------
 if (!file.exists(file = file.path(sum_dir, "pred_feat.rds"))) {
 
   message("Preparing 'pred_feat' from individual results.")
@@ -2637,7 +2747,7 @@ if (!file.exists(file = file.path(sum_dir, "limma_res.rds"))) {
   limma_res <- readRDS(file = file.path(sum_dir, "limma_res.rds"))
 }
 
-### prediction roc auc        -------------------------------------------------
+### prediction roc auc --------------------------------------------------------
 if (!file.exists(file = file.path(sum_dir, "pred_auc.rds"))) {
 
   message("Preparing 'pred_auc' from individual results.")
@@ -2714,8 +2824,8 @@ r1.07.1 <- ggplot(
   scale_color_manual(
     values = phenotype_cols
   ) +
-  facet_grid(
-    cols = vars(study),
+  facet_wrap(
+    ~study,
     scales = "free"
   ) +
   labs(

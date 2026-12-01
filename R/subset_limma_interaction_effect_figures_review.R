@@ -1711,38 +1711,38 @@ r1.07.1 <- ggplot(
   mapping = aes(
     x = nr_degs_orig, 
     y = nr_degs_rerun
-    )
-  ) +
-  geom_abline(
-    intercept = 0, 
-    slope = 1, 
-    linetype = "dashed", 
-    color = "grey30", 
-    linewidth = 0.3
-  ) +
-  geom_point(
-    mapping = aes(
-      color = phenotype,
-      shape = a_2
-    )
-  ) +
-  scale_color_manual(
-    values = phenotype_cols
-  ) +
-  facet_grid(
-    cols = vars(study),
-    scales = "free"
-  ) +
-  labs(
-    x = "Nr. sig. mehtylation-sites\n(across ancestry variance filter)",
-    y = "Nr. sig. mehtylation-sites\n(wihtin ancestry variance filter)",
-    shape = "Ancestry",
-    color = "Cancer comparison"
-  ) +
-  theme_CrossAncestryGenPhen(
-    legend_key = 1,
-    show_borders = TRUE
   )
+) +
+geom_abline(
+  intercept = 0, 
+  slope = 1, 
+  linetype = "dashed", 
+  color = "grey30", 
+  linewidth = 0.3
+) +
+geom_point(
+  mapping = aes(
+    color = phenotype,
+    shape = a_2
+  )
+) +
+scale_color_manual(
+  values = phenotype_cols
+) +
+facet_wrap(
+  ~ study,
+  scales = "free"
+) +
+labs(
+  x = "Nr. sig. mehtylation-sites\n(across ancestry variance filter)",
+  y = "Nr. sig. mehtylation-sites\n(wihtin ancestry variance filter)",
+  shape = "Ancestry",
+  color = "Comparison"
+) +
+theme_CrossAncestryGenPhen(
+  legend_key = 1,
+  show_borders = TRUE
+)
 
 # Save
 for (ext in formats){
@@ -1912,19 +1912,20 @@ r1.07.2 <- wrap_plots(
     values = phenotype_cols
   ) +
   scale_x_continuous(
-    breaks = scales::pretty_breaks(n = 4)
+    breaks = scales::pretty_breaks(n = 3)
   ) +
   scale_y_continuous(
     breaks = scales::pretty_breaks(n = 4)
   ) +
-  facet_grid(
-    cols = vars(study)
+  facet_wrap(
+    ~ study,
+    scales = "free"
   ) +
   labs(
     x = "Nr. sig. pathways\n(across ancestry variance filter)",
     y = "Nr. sig. pathways\n(within ancestry variance filter)",
     shape = "Ancestry",
-    color = "Cancer comparison"
+    color = "Comparison"
   ) +
   theme_CrossAncestryGenPhen(
     legend_key = 1,
@@ -1951,7 +1952,7 @@ r1.07.2 <- wrap_plots(
     linewidth = 0.1
   ) +
   scale_fill_gradient2(
-    name = "Pearson correlation\nof NES scores",
+    name = "Pearson corr.\nof NES scores",
     low = "blue",
     mid = "white",
     high = "red",
@@ -1961,7 +1962,7 @@ r1.07.2 <- wrap_plots(
   geom_tile(
     data = gsea_corr[is.na(corr)],
     mapping = aes(
-      fill = "Not available in both"
+      fill = "Not in both"
     ),
     color = "black", 
     linewidth = 0.1
@@ -1969,7 +1970,7 @@ r1.07.2 <- wrap_plots(
   scale_fill_manual(
     name = NULL,
     values = c(
-      "Not available in both" = "grey90"
+      "Not in both" = "grey90"
     )
   ) + 
   facet_grid(
@@ -1979,7 +1980,7 @@ r1.07.2 <- wrap_plots(
   ) +
   labs(
     x = "Ancestry",
-    y = "Cancer comparison"
+    y = "Comparison"
   ) +
   theme_CrossAncestryGenPhen(
     rotate = 45,

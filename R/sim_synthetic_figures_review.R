@@ -154,7 +154,7 @@ if (!file.exists(file = file.path(sum_dir, "conf_mat.rds"))) {
 
 ## Main Figure 2 ==============================================================
 ### panel C -------------------------------------------------------------------
-mean_conf <- conf_mat[, .(
+mean_conf <- conf_mat[strata %in% c("Imbalanced", "Ancestry balanced")][, .(
     FDR   = mean(FDR, na.rm = TRUE),
     Power = mean(Power, na.rm = TRUE)
   ), 
@@ -162,7 +162,7 @@ mean_conf <- conf_mat[, .(
 ][, `:=`(
   FDR_dev      = FDR - alpha,           # Absolute deviation
   FDR_dev_scal = (FDR - alpha) / alpha  # Scaled (relative)
-)][, strata := factor(strata, levels = c("Imbalanced", "Ancestry balanced", "Ancestry + cancer balanced"))]
+)]
 
 # Plot 
 main2_panel_C <- wrap_plots(
@@ -180,23 +180,24 @@ main2_panel_C <- wrap_plots(
   geom_tile(
     data = mean_conf[
       alpha == target_alpha &
-      !is.na(FDR_dev_scal)
+      !is.na(FDR_dev)
     ],
     mapping = aes(
       x = ratio_label,
       y = method,
-      fill = FDR_dev_scal
+      fill = FDR_dev
     )
   ) +
   scale_fill_gradient2(
-    name = "FDR deviation\n(x target FDR)",
+    name = "Deviation from\nclaimed FDR",
     low = "blue",
     mid = "white",
     high = "red",
     midpoint = 0,
-    # transform = "pseudo_log",
-    breaks = scales::pretty_breaks(n = 3),
-    labels = function(x) {ifelse(x == 0, "0", sprintf("%+.fx", x))}
+    limits = c(
+      -max(abs(!is.na(mean_conf$FDR_dev))),
+      max(abs(!is.na(mean_conf$FDR_dev)))
+    )
   ) +
   new_scale_fill() +
   geom_tile(
@@ -221,20 +222,55 @@ main2_panel_C <- wrap_plots(
     }
   ) +
   facet_grid(
-    rows = vars(strata),
     cols = vars(between_ratio),
-    labeller = labeller(
-      strata = function(label) {
-        label <- gsub(" balanced", "\nbalanced", label)
-        label <- gsub("\\+ ", "+\n", label)
-        label
-      }
-    ),
     scales = "free"
   ) +
   labs(
-    x = "Cancer",
+    x = "Control/Cancer",
     y = "Method",
+  ) +
+  theme_CrossAncestryGenPhen(
+    legend_key = 1, 
+    rotate = 45,
+    show_axis = FALSE, 
+    show_border = FALSE
+  ) +
+  theme(
+    axis.text.x = element_blank(),
+    axis.title.x = element_blank(),
+    strip.text.x = element_blank(),
+    panel.spacing.x = unit(0.15, "lines"),
+    panel.spacing.y = unit(0.00, "lines"),
+    legend.margin = margin(0, 0, 0, 0),
+    plot.margin = margin(0, 0, 0, 0)
+  ),
+    ggplot(
+    data = mean_conf[alpha == target_alpha],
+    mapping = aes(
+      x = ratio_label,
+      y = method,
+      fill = Power
+    )
+  ) +
+  geom_tile() +
+  scale_fill_gradientn(
+    colours = c("white", "purple", "#2E004E"),
+    limits = c(0, 1)
+  ) +
+  scale_x_discrete(
+    labels = function(x) {
+      wr_vals <- sub(".*wr = ([0-9]+).*", "\\1", x)
+      paste0("1/", wr_vals)
+    }
+  ) +
+  facet_grid(
+    cols = vars(between_ratio),
+    scales = "free"
+  ) +
+  labs(
+    x = "Control/Cancer",
+    y = "Method",
+    fill = "Power"
   ) +
   theme_CrossAncestryGenPhen(
     legend_key = 1, 
@@ -247,10 +283,10 @@ main2_panel_C <- wrap_plots(
     panel.spacing.x = unit(0.15, "lines"),
     panel.spacing.y = unit(0.00, "lines"),
     legend.margin = margin(0, 0, 0, 0),
-    plot.margin = margin(0, 0, 0, 0)
+    plot.margin = margin(t = 4, 0, 0, 0)
   ),
   ncol = 1
-) + plot_layout(heights = c(0.25, 1))
+) + plot_layout(heights = c(0.3, 1, 1))
 
 # Save
 for (ext in formats) {
@@ -292,28 +328,334 @@ main2_panel_D <- wrap_plots(
   ggplot(
     data = conf_mat[
       ratio_label %in% c("br = 1, wr = 1", "br = 5, wr = 5", "br = 10, wr = 10")
-    ][, strata := factor(strata, levels = c("Imbalanced", "Ancestry balanced", "Ancestry + cancer balanced"))]
+    ][strata %in% c("Imbalanced", "Ancestry balanced")]
   ) +
-  geom_ribbon(
-    data = ~ {
-      unique_alpha <- sort(unique(.x$alpha))
-      max_fdr <- max(.x$FDR, na.rm = TRUE) * 1.05
+  # geom_ribbon(
+  #   data = ~ {
+  #     unique_alpha <- sort(unique(.x$alpha))
+  #     max_fdr <- max(.x$FDR, na.rm = TRUE) * 1.05
       
-      data.frame(
-        alpha = unique_alpha,
-        ymin  = unique_alpha,
-        ymax  = max_fdr
-      )
-    },
+  #     data.frame(
+  #       alpha = unique_alpha,
+  #       ymin  = unique_alpha,
+  #       ymax  = max_fdr
+  #     )
+  #   },
+  #   mapping = aes(
+  #     x = alpha, 
+  #     ymin = ymin, 
+  #     ymax = ymax
+  #   ),
+  #   fill = "grey50", 
+  #   alpha = 0.1,
+  #   inherit.aes = FALSE
+  # ) +
+  geom_line(
+    data = ~ data.frame(alpha = sort(unique(.x$alpha))),
     mapping = aes(
       x = alpha, 
-      ymin = ymin, 
-      ymax = ymax
+      y = alpha, 
+      color = "Ideal scenario"
     ),
-    fill = "grey50", 
-    alpha = 0.1,
+    linetype = "dashed",
+    linewidth = 0.3,
     inherit.aes = FALSE
   ) +
+  scale_color_manual(
+    name = NULL,
+    values = c("Ideal scenario" = "gray30")
+  ) +
+  ggnewscale::new_scale_color() +
+  stat_summary(
+    mapping = aes(
+      x = alpha,
+      y = FDR,
+      color = method,
+      group = method
+    ),
+    fun = mean,
+    geom = "line",
+    linewidth = 0.3
+  ) +
+  stat_summary(
+    mapping = aes(
+      x = alpha,
+      y = FDR,
+      color = method
+    ),
+    fun = mean,
+    geom = "point",
+    size = 0.3
+  ) +
+  scale_color_brewer(
+    name = "Method",
+    palette = "Set2"
+  ) +
+  scale_x_continuous(
+    trans = pseudo_log_trans(base = 10),
+    breaks = c(0, 0.05, 0.1, 0.2),
+    labels = scales::label_percent(accuracy = 1, suffix = "")
+  ) +
+  scale_y_continuous(
+    trans = pseudo_log_trans(base = 10),
+    breaks = c(0, 0.2, 0.5, 1),
+    labels = scales::label_percent(accuracy = 1, suffix = "")
+  ) +
+  facet_grid(
+    cols = vars(between_ratio),
+    space = "free"
+  ) +
+  labs(
+    x = "Claimed FDR (%)",
+    y = "Realized FDR (%)"
+  ) +
+  theme_CrossAncestryGenPhen(
+    legend_key = 1, 
+    show_facets = TRUE, 
+    show_borders = TRUE
+  ) +
+  theme(
+    strip.text.x    = element_blank(),
+    panel.spacing.x = unit(0.15, "lines"),
+    panel.spacing.y = unit(0.15, "lines"),
+    legend.margin   = margin(0, 0, 0, 0),
+    plot.margin     = margin(t = 4, 0, 0, 0)
+  ),
+  ncol = 1
+) + plot_layout(heights = c(0.5, 1))
+
+# Save
+for (ext in formats) {
+  ggsaveDK(
+    plot = main2_panel_D,
+    file = file.path(
+      fig_dir_main, 
+      paste0("main2_panel_D.", ext)
+    ),
+    width = 10,
+    height = 5,
+    trimmed = FALSE,
+    bg = "transparent"
+  )
+}
+
+saveRDS(
+  object = main2_panel_D,
+  file = file.path(
+    fig_dir_main, 
+    "main2_panel_D.rds"
+  )
+)
+
+
+## Supplementary Table 2 ======================================================
+### simulation grid -----------------------------------------------------------
+sim_grid <- unique(conf_mat[, c("n_samples", "n_degs", "log2fc", "total_samples", "between_ratio", "within_ratio")])
+write.xlsx(sim_grid, file = file.path(tab_dir_supp, "simulation_grid.xlsx"))
+
+
+
+## Review =====================================================================
+message("\nCreating review figures...")
+### save directories ----------------------------------------------------------
+fig_dir <- file.path("results_major_review", "sims", "figures", paste0("sim_synthetic", "_nsubsets_", n_iter), "review")
+tab_dir <- file.path("results_major_review", "sims", "figures", paste0("sim_synthetic", "_nsubsets_", n_iter), "review")
+if (!dir.exists(fig_dir)) dir.create(fig_dir, recursive = TRUE)
+if (!dir.exists(tab_dir)) dir.create(tab_dir, recursive = TRUE)
+
+
+## Reviewer 1 =================================================================
+### R1.09 ---------------------------------------------------------------------
+#### fig. 1 -------------------------------------------------------------------
+mean_conf <- conf_mat[, .(
+    FDR   = mean(FDR, na.rm = TRUE),
+    Power = mean(Power, na.rm = TRUE)
+  ), 
+  by = .(between_ratio, within_ratio, ratio_label, method, strata, alpha)
+][, `:=`(
+  FDR_dev      = FDR - alpha,           # Absolute deviation
+  FDR_dev_scal = (FDR - alpha) / alpha  # Scaled (relative)
+)][, strata := factor(strata, levels = c("Imbalanced", "Ancestry balanced", "Ancestry + cancer balanced"))]
+
+# Plot 
+r1.09.1 <- wrap_plots(
+  plot_imbalance_strip() +
+  theme(
+    legend.position = "none",
+    axis.text.x = element_blank(),
+    axis.title.x = element_blank(),
+    axis.ticks.length = ggplot2::unit(0.5, "mm"),
+    panel.spacing.x = unit(0.15, "lines"),
+    panel.spacing.y = unit(0.15, "lines"),
+    plot.margin = margin(0, 0, 0, 0)
+  ),
+  ggplot() +
+  geom_tile(
+    data = mean_conf[
+      alpha == target_alpha &
+      !is.na(FDR_dev)
+    ],
+    mapping = aes(
+      x = ratio_label,
+      y = method,
+      fill = FDR_dev
+    )
+  ) +
+  scale_fill_gradient2(
+    name = "Deviation from\nclaimed FDR",
+    low = "blue",
+    mid = "white",
+    high = "red",
+    midpoint = 0,
+    limits = c(
+      -max(abs(!is.na(mean_conf$FDR_dev))),
+      max(abs(!is.na(mean_conf$FDR_dev)))
+    )
+  ) +
+  new_scale_fill() +
+  geom_tile(
+    data = mean_conf[
+      alpha == target_alpha &
+      is.na(FDR_dev_scal)
+    ],
+    mapping = aes(
+      x = ratio_label, 
+      y = method, 
+      fill = "No positives"
+    )
+  ) +
+  scale_fill_manual(
+    name = NULL,
+    values = c("No positives" = "grey80")
+  ) +
+  scale_x_discrete(
+    labels = function(x) {
+      wr_vals <- sub(".*wr = ([0-9]+).*", "\\1", x)
+      paste0("1/", wr_vals)
+    }
+  ) +
+  facet_grid(
+    rows = vars(strata),
+    cols = vars(between_ratio),
+    labeller = labeller(
+      strata = function(label) {
+        label <- gsub(" balanced", "\nbalanced", label)
+        label <- gsub("\\+ ", "+\n", label)
+        label
+      }
+    ),
+    scales = "free"
+  ) +
+  labs(
+    x = "Control/Cancer",
+    y = "Method",
+  ) +
+  theme_CrossAncestryGenPhen(
+    legend_key = 1, 
+    rotate = 45,
+    show_axis = FALSE, 
+    show_border = FALSE
+  ) +
+  theme(
+    axis.text.x = element_blank(),
+    axis.title.x = element_blank(),
+    strip.text.x = element_blank(),
+    panel.spacing.x = unit(0.15, "lines"),
+    panel.spacing.y = unit(0.00, "lines"),
+    legend.margin = margin(0, 0, 0, 0),
+    plot.margin = margin(0, 0, 0, 0)
+  ),
+  ggplot(
+    data = mean_conf[alpha == target_alpha],
+    mapping = aes(
+      x = ratio_label,
+      y = method,
+      fill = Power
+    )
+  ) +
+  geom_tile() +
+  scale_fill_gradientn(
+    colours = c("white", "purple", "#2E004E"),
+    limits = c(0, 1)
+  ) +
+  scale_x_discrete(
+    labels = function(x) {
+      wr_vals <- sub(".*wr = ([0-9]+).*", "\\1", x)
+      paste0("1/", wr_vals)
+    }
+  ) +
+  facet_grid(
+    rows = vars(strata),
+    cols = vars(between_ratio),
+    labeller = labeller(
+      strata = function(label) {
+        label <- gsub(" balanced", "\nbalanced", label)
+        label <- gsub("\\+ ", "+\n", label)
+        label
+      }
+    ),
+    scales = "free"
+  ) +
+  labs(
+    x = "Control/Cancer",
+    y = "Method",
+    fill = "Power"
+  ) +
+  theme_CrossAncestryGenPhen(
+    legend_key = 1, 
+    rotate = 45,
+    show_axis = FALSE, 
+    show_border = FALSE
+  ) +
+  theme(
+    strip.text.x = element_blank(),
+    panel.spacing.x = unit(0.15, "lines"),
+    panel.spacing.y = unit(0.00, "lines"),
+    legend.margin = margin(0, 0, 0, 0),
+    plot.margin = margin(t = 4, 0, 0, 0)
+  ),
+  ncol = 1
+) + plot_layout(heights = c(0.25, 1, 1))
+
+# Line plots
+r1.09.2 <- wrap_plots(
+  plot_imbalance_strip(
+    ratios = c("br = 1, wr = 1", "br = 5, wr = 5", "br = 10, wr = 10")
+  ) +
+  theme(
+    legend.position = "none",
+    axis.text.x = element_blank(),
+    axis.title.x = element_blank(),
+    axis.ticks.length = ggplot2::unit(0.5, "mm"),
+    panel.spacing.x = unit(0.15, "lines"),
+    panel.spacing.y = unit(0.15, "lines"),
+    plot.margin = margin(0, 0, 0, 0)
+  ),
+  ggplot(
+    data = conf_mat[
+      ratio_label %in% c("br = 1, wr = 1", "br = 5, wr = 5", "br = 10, wr = 10")
+    ][, strata := factor(strata, levels = c("Imbalanced", "Ancestry balanced", "Ancestry + cancer balanced"))]
+  ) +
+  # geom_ribbon(
+  #   data = ~ {
+  #     unique_alpha <- sort(unique(.x$alpha))
+  #     max_fdr <- max(.x$FDR, na.rm = TRUE) * 1.05
+      
+  #     data.frame(
+  #       alpha = unique_alpha,
+  #       ymin  = unique_alpha,
+  #       ymax  = max_fdr
+  #     )
+  #   },
+  #   mapping = aes(
+  #     x = alpha, 
+  #     ymin = ymin, 
+  #     ymax = ymax
+  #   ),
+  #   fill = "grey50", 
+  #   alpha = 0.1,
+  #   inherit.aes = FALSE
+  # ) +
   geom_line(
     data = ~ data.frame(alpha = sort(unique(.x$alpha))),
     mapping = aes(
@@ -387,113 +729,28 @@ main2_panel_D <- wrap_plots(
     show_borders = TRUE
   ) +
   theme(
-    strip.text.x    = element_blank(),
-    panel.spacing.x = unit(0.15, "lines"),
-    panel.spacing.y = unit(0.15, "lines"),
-    legend.margin   = margin(0, 0, 0, 0),
-    plot.margin     = margin(t = 4, 0, 0, 0)
+    strip.text.x     = element_blank(),
+    panel.spacing.x  = unit(0.15, "lines"),
+    panel.spacing.y  = unit(0.15, "lines"),
+    legend.margin    = margin(0, 0, 0, 0),
+    plot.margin      = margin(t = 4, 0, 0, 0)
   ),
   ncol = 1
-) + plot_layout(heights = c(0.25, 1))
+) + plot_layout(heights = c(0.25, 1)) 
+
+# Patchwork
+r1.09.1 <- (r1.09.1 | r1.09.2) + plot_annotation(tag_levels = list(c("a", "", "", "b", ""))) &
+  theme(plot.tag = element_text(size = 10, face = "bold"))
 
 # Save
 for (ext in formats) {
   ggsaveDK(
-    plot = main2_panel_D,
+    plot = r1.09.1,
     file = file.path(
-      fig_dir_main, 
-      paste0("main2_panel_D.", ext)
+      fig_dir, 
+      paste0("r1.09.1.", ext)
     ),
-    width = 10,
-    height = 8,
-    trimmed = FALSE,
-    bg = "transparent"
-  )
-}
-
-saveRDS(
-  object = main2_panel_D,
-  file = file.path(
-    fig_dir_main, 
-    "main2_panel_D.rds"
-  )
-)
-
-
-## Supplementary Figure 2 =====================================================
-### supp. 1 -------------------------------------------------------------------
-main2_supp1 <- wrap_plots(
-  plot_imbalance_strip() +
-  theme(
-    legend.position = "none",
-    axis.text.x = element_blank(),
-    axis.title.x = element_blank(),
-    axis.ticks.length = ggplot2::unit(0.5, "mm"),
-    panel.spacing.x = unit(0.15, "lines"),
-    panel.spacing.y = unit(0.15, "lines"),
-    plot.margin = margin(0, 0, 0, 0)
-  ),
-  ggplot(
-    data = mean_conf[alpha == target_alpha],
-    mapping = aes(
-      x = ratio_label,
-      y = method,
-      fill = Power
-    )
-  ) +
-  geom_tile() +
-  scale_fill_gradientn(
-    colours = c("white", "purple", "#2E004E"),
-    limits = c(0, 1)
-  ) +
-  scale_x_discrete(
-    labels = function(x) {
-      wr_vals <- sub(".*wr = ([0-9]+).*", "\\1", x)
-      paste0("1/", wr_vals)
-    }
-  ) +
-  facet_grid(
-    rows = vars(strata),
-    cols = vars(between_ratio),
-    labeller = labeller(
-      strata = function(label) {
-        label <- gsub(" balanced", "\nbalanced", label)
-        label <- gsub("\\+ ", "+\n", label)
-        label
-      }
-    ),
-    scales = "free"
-  ) +
-  labs(
-    x = "Cancer",
-    y = "Method",
-    fill = "Power"
-  ) +
-  theme_CrossAncestryGenPhen(
-    legend_key = 1, 
-    rotate = 45,
-    show_axis = FALSE, 
-    show_border = FALSE
-  ) +
-  theme(
-    strip.text.x = element_blank(),
-    panel.spacing.x = unit(0.15, "lines"),
-    panel.spacing.y = unit(0.00, "lines"),
-    legend.margin = margin(0, 0, 0, 0),
-    plot.margin = margin(t = 4, 0, 0, 0)
-  ),
-  ncol = 1
-) + plot_layout(heights = c(0.25, 1))
-
-# Save
-for (ext in formats) {
-  ggsaveDK(
-    plot = main2_supp1,
-    file = file.path(
-      fig_dir_supp, 
-      paste0("main2_supp1.", ext)
-    ),
-    width = 16,
+    width = 18,
     height = 10,
     trimmed = FALSE,
     bg = "transparent"
@@ -501,17 +758,9 @@ for (ext in formats) {
 }
 
 saveRDS(
-  object = main2_supp1,
+  object = r1.09.1,
   file = file.path(
-    fig_dir_supp, 
-    "main2_supp1.rds"
+    fig_dir, 
+    "r1.09.1.rds"
   )
 )
-
-
-## Supplementary Table 2 ======================================================
-### simulation grid -----------------------------------------------------------
-sim_grid <- unique(conf_mat[, c("study", "n_samples", "n_degs", "log2fc", "total_samples", "between_ratio", "within_ratio")])
-write.xlsx(sim_grid, file = file.path(tab_dir_supp, "simulation_grid.xlsx"))
-
-

@@ -657,7 +657,7 @@ plot_imbalance_strip <- function(
       cols = vars(br), 
       scales = "free_x",
       space = "free_x",
-      labeller = labeller(br = function(x) paste0("Ancestry 1/", x))
+      labeller = labeller(br = function(x) paste0("EUR/non-EUR\n1/", x))
     ) +
     labs(
       x = "Imbalance ratio", 
