@@ -164,6 +164,9 @@ mean_conf <- conf_mat[strata %in% c("Imbalanced", "Ancestry balanced")][, .(
   FDR_dev_scal = (FDR - alpha) / alpha  # Scaled (relative)
 )]
 
+mean_conf[, .(max_FDR = max(FDR, na.rm = TRUE)), by = .(method)]
+mean_conf[, .(max_Power = max(Power, na.rm = TRUE)), by = .(method)]
+
 # Plot 
 main2_panel_C <- wrap_plots(
   plot_imbalance_strip() +
