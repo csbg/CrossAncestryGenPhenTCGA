@@ -102,7 +102,7 @@ You can do this in R using:
 
 ```r
 install.packages("devtools")  # if not already installed
-devtools::install_github("DKatzlberger/CrossAncestryGenPhen")
+devtools::install_github("csbg/CrossAncestryGenPhen")
 ```
 
 Make sure the installation completes successfully, then load the package with:
